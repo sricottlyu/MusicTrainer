@@ -1,0 +1,12 @@
+{
+  "overdrive": {
+    "file": "overdrive-cab.wav",
+    "originalName": "ampeg.wav",
+    "source": "tone-3000/neural-amp-modeler-wasm (MIT)"
+  },
+  "distortion": {
+    "file": "distortion-cab.wav",
+    "originalName": "celestion.wav",
+    "source": "tone-3000/neural-amp-modeler-wasm (MIT)"
+  }
+}

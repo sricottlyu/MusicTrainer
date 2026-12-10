@@ -1,0 +1,39 @@
+{
+  "name": "music-trainer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "基于插件化底座架构的音乐与乐理综合训练桌面软件",
+  "type": "module",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev:renderer": "vite",
+    "build:renderer": "vite build",
+    "build:electron": "node scripts/build-electron.mjs",
+    "build": "pnpm run build:renderer && pnpm run build:electron",
+    "dev": "node scripts/dev.mjs",
+    "start": "pnpm run build && electron dist-electron/main.cjs",
+    "smoke:electron": "electron dist-electron/main.cjs --smoke-test",
+    "fetch:samples": "node scripts/fetch-samples.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vexflow": "^4.2.5"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
+    "@types/node": "^22.10.1",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.2.1",
+    "esbuild": "^0.24.0",
+    "jsdom": "^25.0.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  }
+}

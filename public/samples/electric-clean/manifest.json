@@ -1,0 +1,24 @@
+{
+  "id": "electric-clean",
+  "label": "电吉他清音",
+  "license": "CC-BY-3.0 (Karoryfer Samples via tonejs-instruments)",
+  "samples": {
+    "37": "Cs2.ogg",
+    "40": "E2.ogg",
+    "42": "Fs2.ogg",
+    "45": "A2.ogg",
+    "48": "C3.ogg",
+    "51": "Ds3.ogg",
+    "54": "Fs3.ogg",
+    "57": "A3.ogg",
+    "60": "C4.ogg",
+    "63": "Ds4.ogg",
+    "66": "Fs4.ogg",
+    "69": "A4.ogg",
+    "72": "C5.ogg",
+    "75": "Ds5.ogg",
+    "78": "Fs5.ogg",
+    "81": "A5.ogg",
+    "84": "C6.ogg"
+  }
+}
