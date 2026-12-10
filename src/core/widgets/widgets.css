@@ -1,0 +1,526 @@
+/* ==================== 公共边缘透明渐变遮罩（滑到尽头自动收起） ==================== */
+.mt-mask-both {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 54px,
+    #000 calc(100% - 54px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 54px,
+    #000 calc(100% - 54px),
+    transparent 100%
+  );
+}
+
+.mt-mask-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 54px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 54px, #000 100%);
+}
+
+.mt-mask-right {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 54px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 54px), transparent 100%);
+}
+
+.mt-mask-none {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* ==================== 1. 五线谱组件 ==================== */
+.mt-staff-card {
+  position: relative;
+  width: 100%;
+  background: #f8fafc;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  user-select: none;
+}
+
+.mt-staff-svg-host {
+  width: 100%;
+  height: 100%;
+}
+
+.mt-staff-hitarea {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+.mt-staff-ghost-note {
+  position: absolute;
+  left: 55%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.mt-staff-ghost-head {
+  width: 13px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(37, 99, 235, 0.5);
+  transform: rotate(-18deg);
+}
+
+.mt-staff-ghost-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #1e293b;
+  color: #f8fafc;
+}
+
+/* ==================== 2. 滑动钢琴窗组件 ==================== */
+.mt-instrument-shell {
+  width: 100%;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 14px;
+  padding: 10px 12px 14px;
+  box-sizing: border-box;
+}
+
+.mt-instrument-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.mt-octave-jumps {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mt-mini-jump-btn {
+  background: #1e293b;
+  color: #cbd5e1;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.mt-mini-jump-btn:hover {
+  background: #334155;
+  color: #ffffff;
+}
+
+.mt-piano-viewport {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+  padding-bottom: 6px;
+}
+
+.mt-piano-stage {
+  position: relative;
+  height: 186px;
+  user-select: none;
+}
+
+.mt-piano-key {
+  position: absolute;
+  top: 0;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  box-sizing: border-box;
+  transition: transform 0.06s ease, background-color 0.12s ease, box-shadow 0.08s ease;
+}
+
+.mt-piano-white {
+  height: 182px;
+  z-index: 1;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 92%, #e2e8f0 100%);
+  border: 1px solid #94a3b8;
+  border-radius: 0 0 7px 7px;
+  box-shadow: 0 4px 0 #94a3b8, 0 5px 8px rgba(0, 0, 0, 0.3);
+  padding-bottom: 10px;
+  color: #334155;
+}
+
+.mt-piano-black {
+  height: 114px;
+  z-index: 2;
+  background: linear-gradient(180deg, #334155 0%, #0f172a 85%, #020617 100%);
+  border: 1px solid #020617;
+  border-radius: 0 0 5px 5px;
+  box-shadow: 0 3px 0 #020617, 0 5px 8px rgba(0, 0, 0, 0.55);
+  padding-bottom: 8px;
+  color: #e2e8f0;
+}
+
+.mt-piano-white.is-pressed {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #64748b, inset 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+
+.mt-piano-black.is-pressed {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #020617;
+}
+
+.mt-piano-key-label {
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.mt-piano-white.status-reference {
+  background: linear-gradient(180deg, #dbeafe 0%, #60a5fa 100%);
+  color: #1e3a8a;
+}
+.mt-piano-black.status-reference {
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+  color: #ffffff;
+}
+
+.mt-piano-white.status-selected {
+  background: linear-gradient(180deg, #fef3c7 0%, #fbbf24 100%);
+  color: #78350f;
+}
+.mt-piano-black.status-selected {
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+  color: #ffffff;
+}
+
+.mt-piano-white.status-correct {
+  background: linear-gradient(180deg, #dcfce7 0%, #4ade80 100%);
+  color: #14532d;
+}
+.mt-piano-black.status-correct {
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  color: #ffffff;
+}
+
+.mt-piano-white.status-wrong {
+  background: linear-gradient(180deg, #fee2e2 0%, #f87171 100%);
+  color: #7f1d1d;
+}
+.mt-piano-black.status-wrong {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  color: #ffffff;
+}
+
+/* ==================== 3. 滑动吉他指板组件 ==================== */
+.mt-fretboard-viewport {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #475569 transparent;
+  padding-bottom: 6px;
+}
+
+.mt-fretboard-board {
+  display: inline-block;
+  min-width: max-content;
+  user-select: none;
+}
+
+.mt-fret-numbers-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.mt-string-header-spacer,
+.mt-string-badge {
+  width: 44px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.mt-fret-number-cell {
+  width: 58px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.mt-fret-number-cell.is-open-nut {
+  width: 56px;
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.mt-fretboard-wood {
+  position: relative;
+  background: linear-gradient(180deg, #291d18 0%, #1e1511 100%);
+  border: 1px solid #44332a;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.mt-fret-inlay-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+
+.mt-fret-inlay-col {
+  width: 58px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mt-fret-inlay-col.is-open-nut {
+  width: 56px;
+}
+
+.mt-inlay-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: rgba(226, 232, 240, 0.22);
+}
+
+.mt-inlay-double {
+  display: flex;
+  flex-direction: column;
+  gap: 58px;
+}
+
+.mt-fret-string-row {
+  display: flex;
+  align-items: center;
+  height: 32px;
+}
+
+.mt-fret-cell {
+  position: relative;
+  width: 58px;
+  height: 32px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  border-right: 2px solid #94a3b8;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mt-fret-cell.is-open-nut {
+  width: 56px;
+  background: rgba(15, 23, 42, 0.55);
+  border-right: 5px solid #e2e8f0; /* 骨质琴枕分隔线 */
+}
+
+.mt-fret-cell:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.mt-string-wire {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: linear-gradient(180deg, #e2e8f0 0%, #64748b 100%);
+  pointer-events: none;
+}
+
+.mt-fret-note-badge {
+  position: relative;
+  z-index: 2;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  transition: transform 0.08s ease;
+}
+
+.mt-fret-cell.is-pressed .mt-fret-note-badge {
+  transform: scale(1.12);
+}
+
+.mt-fret-note-badge.status-reference {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #93c5fd;
+}
+
+.mt-fret-note-badge.status-selected {
+  background: #d97706;
+  color: #ffffff;
+  border-color: #fde68a;
+}
+
+.mt-fret-note-badge.status-correct {
+  background: #16a34a;
+  color: #ffffff;
+  border-color: #86efac;
+}
+
+.mt-fret-note-badge.status-wrong {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #fca5a5;
+}
+
+/* ==================== 4. 选项按钮组与流式参数胶囊 ==================== */
+.mt-option-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.mt-option-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #f1f5f9;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.mt-option-btn:hover:not(:disabled) {
+  background: #283548;
+  border-color: #60a5fa;
+}
+
+.mt-option-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.mt-option-btn:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+
+.mt-option-btn.status-correct {
+  background: rgba(22, 163, 74, 0.25);
+  border-color: #22c55e;
+  color: #dcfce7;
+}
+
+.mt-option-btn.status-wrong {
+  background: rgba(220, 38, 38, 0.25);
+  border-color: #ef4444;
+  color: #fee2e2;
+}
+
+.mt-option-btn.status-selected {
+  background: rgba(37, 99, 235, 0.25);
+  border-color: #60a5fa;
+}
+
+.mt-option-hotkey {
+  position: absolute;
+  top: 5px;
+  left: 7px;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.65);
+  color: #94a3b8;
+}
+
+.mt-option-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mt-option-sublabel {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.mt-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mt-pill-group-label {
+  font-size: 12px;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mt-pending-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f59e0b;
+  display: inline-block;
+}
+
+.mt-pill-track {
+  display: inline-flex;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.mt-pill-item {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.mt-pill-item:hover {
+  color: #e2e8f0;
+}
+
+.mt-pill-item.is-active {
+  background: #2563eb;
+  color: #ffffff;
+}
