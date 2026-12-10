@@ -1,5 +1,6 @@
-# 本地 AI 规则文件（按要求忽略）
+# 本地 AI 规则与会话临时文件（按要求忽略）
 GEMINI.md
+.superpowers/
 
 # 依赖与包管理
 node_modules/

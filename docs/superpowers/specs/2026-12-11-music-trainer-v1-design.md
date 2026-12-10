@@ -1,6 +1,6 @@
 # MusicTrainer V1 架构设计文档
 
-> **文档状态**：待审阅确认  
+> **文档状态**：已确认 (Approved)  
 > **创建日期**：2026-12-11  
 > **目标平台**：Windows 10 / 11（64 位桌面端优先，核心架构保留跨端至 Android 的能力）  
 > **技术栈**：TypeScript + React + Vite + Electron + VexFlow + Web Audio API + Web MIDI API
