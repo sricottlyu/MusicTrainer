@@ -1,0 +1,236 @@
+:root {
+  color-scheme: dark;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: #0b1120;
+  color: #e2e8f0;
+}
+
+.mt-app-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100vh;
+  background: radial-gradient(circle at top, #131c31 0%, #0b1120 75%);
+}
+
+.mt-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 16px;
+  background: rgba(15, 23, 42, 0.92);
+  border-bottom: 1px solid #1e293b;
+  backdrop-filter: blur(8px);
+  flex-wrap: wrap;
+}
+
+.mt-topbar-left,
+.mt-topbar-center,
+.mt-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mt-brand-badge {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  background: linear-gradient(90deg, #60a5fa, #a78bfa);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.mt-plugin-select {
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mt-topbar-section-label {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.mt-inst-switcher {
+  display: inline-flex;
+  background: #090e1a;
+  border: 1px solid #1e293b;
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.mt-inst-btn {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  padding: 5px 11px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s;
+}
+
+.mt-inst-btn:hover {
+  color: #f1f5f9;
+}
+
+.mt-inst-btn.is-active {
+  background: linear-gradient(135deg, #2563eb, #4f46e5);
+  color: #ffffff;
+}
+
+.mt-metro-capsule {
+  display: inline-flex;
+  align-items: center;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 2px 6px;
+  gap: 5px;
+}
+
+.mt-metro-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+
+.mt-metro-toggle.is-running {
+  color: #4ade80;
+}
+
+.mt-metro-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #475569;
+  transition: background 0.05s, box-shadow 0.05s;
+}
+
+.mt-metro-led.pulse-accent {
+  background: #f59e0b;
+  box-shadow: 0 0 8px #f59e0b;
+}
+
+.mt-metro-led.pulse-normal {
+  background: #22c55e;
+  box-shadow: 0 0 6px #22c55e;
+}
+
+.mt-bpm-step {
+  border: none;
+  background: #0f172a;
+  color: #cbd5e1;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.mt-bpm-readout {
+  font-size: 11px;
+  color: #e2e8f0;
+  min-width: 52px;
+  text-align: center;
+}
+
+.mt-kbd-toggle {
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #94a3b8;
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.mt-kbd-toggle.is-on {
+  border-color: #38bdf8;
+  color: #e0f2fe;
+  background: rgba(14, 165, 233, 0.2);
+}
+
+.mt-midi-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.mt-midi-badge.is-connected {
+  color: #dcfce7;
+  border-color: #16a34a;
+}
+
+.mt-midi-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #64748b;
+}
+
+.mt-midi-badge.is-connected .mt-midi-dot {
+  background: #22c55e;
+  box-shadow: 0 0 6px #22c55e;
+}
+
+.mt-stats-capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.75);
+  border: 1px solid #334155;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.mt-stats-capsule strong {
+  color: #60a5fa;
+}
+
+.mt-stats-divider {
+  color: #475569;
+}
+
+.mt-stage-host {
+  flex: 1;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 16px 20px 24px;
+}

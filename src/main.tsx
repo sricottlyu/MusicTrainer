@@ -1,8 +1,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { App } from './App';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <div data-testid="app-shell">MusicTrainer 初始化中...</div>
+    <App />
   </React.StrictMode>
 );
