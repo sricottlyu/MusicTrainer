@@ -96,12 +96,35 @@ export const EarTrainerPlugin: React.FC<EarTrainerPluginProps> = ({ context }) =
         'immediateSettings'
       );
       if (cancelled) return;
+      if (savedImm) {
+        const mergedImm = { ...DEFAULT_IMMEDIATE_SETTINGS, ...savedImm };
+        immediateRef.current = mergedImm;
+        setImmediate(mergedImm);
+      }
       if (savedNext) {
         const merged = { ...DEFAULT_NEXT_SETTINGS, ...savedNext };
+        pendingSettingsRef.current = merged;
         setPendingSettings(merged);
-      }
-      if (savedImm) {
-        setImmediate((prev) => ({ ...prev, ...savedImm }));
+
+        // 冷启动且用户尚未作答第 1 题时，直接将持久化配置应用为第 1 题，不残留“下一题生效”横幅
+        if (
+          questionRef.current.questionIndex === 1 &&
+          phaseRef.current === 'answering' &&
+          selectedMidisRef.current.length === 0 &&
+          !areNextSettingsEqual(merged, DEFAULT_NEXT_SETTINGS)
+        ) {
+          setActiveSettings(merged);
+          const hydratedQ = generateEarQuestion(
+            1,
+            merged,
+            context.stats.getItemStatsMap(PLUGIN_ID),
+            null
+          );
+          lastItemIdRef.current = hydratedQ.knowledgeItemId;
+          questionRef.current = hydratedQ;
+          setQuestion(hydratedQ);
+          playQuestionAudio(hydratedQ, immediateRef.current.playMode);
+        }
       }
     })();
     return () => {
@@ -546,6 +569,34 @@ export const EarTrainerPlugin: React.FC<EarTrainerPluginProps> = ({ context }) =
             ]}
             onChange={(selectionStrategy) => updateNextSettings({ selectionStrategy })}
           />
+
+          {pendingSettings.mode === 'interval' && (
+            <SegmentedPills<'on' | 'off'>
+              label="下行音程"
+              testIdPrefix="descending-pill"
+              value={pendingSettings.allowDescending ? 'on' : 'off'}
+              pendingBadge={pendingSettings.allowDescending !== activeSettings.allowDescending}
+              options={[
+                { value: 'off', label: '关' },
+                { value: 'on', label: '含下行' },
+              ]}
+              onChange={(v) => updateNextSettings({ allowDescending: v === 'on' })}
+            />
+          )}
+
+          {pendingSettings.mode === 'chord' && (
+            <SegmentedPills<'on' | 'off'>
+              label="和弦转位"
+              testIdPrefix="inversion-pill"
+              value={pendingSettings.allowInversions ? 'on' : 'off'}
+              pendingBadge={pendingSettings.allowInversions !== activeSettings.allowInversions}
+              options={[
+                { value: 'off', label: '原位' },
+                { value: 'on', label: '含转位' },
+              ]}
+              onChange={(v) => updateNextSettings({ allowInversions: v === 'on' })}
+            />
+          )}
         </div>
 
         <div className="et-settings-row">
@@ -799,7 +850,34 @@ export const EarTrainerPlugin: React.FC<EarTrainerPluginProps> = ({ context }) =
         {immediate.showStaff && (
           <div className="et-staff-panel">
             <div className="et-staff-toolbar">
-              <span>五线谱联觉（{effectiveClef === 'treble_8vb' ? '吉他 8vb 高音谱表' : '钢琴大谱表'}）</span>
+              <span>
+                五线谱联觉（
+                {effectiveClef === 'treble_8vb'
+                  ? '吉他 8vb 高音谱表'
+                  : effectiveClef === 'grand'
+                    ? '钢琴大谱表'
+                    : effectiveClef === 'bass'
+                      ? '低音谱表'
+                      : '高音谱表'}
+                ）
+              </span>
+              <select
+                aria-label="五线谱谱号策略"
+                data-testid="staff-clef-select"
+                className="et-clef-select"
+                value={immediate.staffClefPolicy}
+                onChange={(e) =>
+                  updateImmediate({
+                    staffClefPolicy: e.target.value as ImmediateViewSettings['staffClefPolicy'],
+                  })
+                }
+              >
+                <option value="auto">谱号: 随乐器自动</option>
+                <option value="grand">大谱表 (Grand)</option>
+                <option value="treble_8vb">吉他高音 8vb</option>
+                <option value="treble">标准高音谱表</option>
+                <option value="bass">标准低音谱表</option>
+              </select>
             </div>
             <StaffWidget
               clef={effectiveClef}

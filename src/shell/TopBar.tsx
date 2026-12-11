@@ -77,11 +77,16 @@ export const TopBar: React.FC<TopBarProps> = ({
   }, [stats, activePluginId]);
 
   useEffect(() => {
-    return metronome.onTick((tick) => {
+    let pulseTimer: ReturnType<typeof setTimeout> | null = null;
+    const unsubscribe = metronome.onTick((tick) => {
+      if (pulseTimer) clearTimeout(pulseTimer);
       setPulseState(tick.isAccent ? 'accent' : 'normal');
-      const timer = setTimeout(() => setPulseState('off'), 90);
-      return () => clearTimeout(timer);
+      pulseTimer = setTimeout(() => setPulseState('off'), 90);
     });
+    return () => {
+      unsubscribe();
+      if (pulseTimer) clearTimeout(pulseTimer);
+    };
   }, [metronome]);
 
   const toggleMetronome = () => {

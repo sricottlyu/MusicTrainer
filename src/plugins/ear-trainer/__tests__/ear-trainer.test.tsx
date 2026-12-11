@@ -212,4 +212,38 @@ describe('宿主外壳与 ear-trainer 综合练耳插件集成测试', () => {
     expect(h.audio.playNote).toHaveBeenCalledWith(60, { velocity: 0.85 });
     expect(h.stats.getSessionSummary('ear-trainer').totalAttempts).toBe(1);
   });
+
+  it('冷启动自动还原上次持久化的题型配置，并暴露下行音程、和弦转位及五线谱谱号切换控件', async () => {
+    const h = createTestHarness();
+    await h.storage.writeJson('ear-trainer', 'nextSettings', {
+      mode: 'chord',
+      allowInversions: true,
+    });
+
+    await act(async () => {
+      render(
+        <App
+          services={{
+            audio: h.audio,
+            metronome: h.metronome,
+            input: h.input,
+            storage: h.storage,
+            stats: h.stats,
+          }}
+        />
+      );
+    });
+
+    // 启动即直接还原为和弦模式第 1 题，不残留“下一题生效”横幅，且可见和弦转位开关与谱号选择器
+    expect(screen.queryByTestId('pending-settings-banner')).toBeNull();
+    expect(screen.getByTestId('inversion-pill-on')).toHaveClass('is-active');
+    expect(screen.getByTestId('staff-clef-select')).toBeInTheDocument();
+
+    // 切回音程题并进入下一题后可见下行音程开关
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('mode-pill-interval'));
+      fireEvent.click(screen.getByTestId('next-question-btn'));
+    });
+    expect(screen.getByTestId('descending-pill-off')).toHaveClass('is-active');
+  });
 });
