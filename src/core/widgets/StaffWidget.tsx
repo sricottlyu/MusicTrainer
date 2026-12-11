@@ -90,7 +90,7 @@ export const StaffWidget: React.FC<StaffWidgetProps> = ({
   const [containerWidth, setContainerWidth] = useState<number>(380);
   const [hoverPreview, setHoverPreview] = useState<{ y: number; label: string } | null>(null);
 
-  const svgHeight = clef === 'grand' ? 245 : 155;
+  const svgHeight = clef === 'grand' ? 245 : 148;
 
   useEffect(() => {
     const el = hostRef.current;
@@ -215,7 +215,7 @@ export const StaffWidget: React.FC<StaffWidgetProps> = ({
     } else {
       const staveX = 16;
       const staveW = width - 32;
-      const stave = new Stave(staveX, 26, staveW);
+      const stave = new Stave(staveX, 34, staveW);
 
       if (clef === 'treble_8vb') {
         stave.addClef('treble', 'default', '8vb');

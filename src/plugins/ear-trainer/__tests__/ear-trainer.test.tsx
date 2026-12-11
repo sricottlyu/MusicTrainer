@@ -148,7 +148,7 @@ describe('宿主外壳与 ear-trainer 综合练耳插件集成测试', () => {
       fireEvent.click(screen.getByTestId('mode-pill-chord'));
       fireEvent.click(screen.getByTestId('next-question-btn'));
       fireEvent.click(screen.getByTestId('view-pill-piano'));
-      fireEvent.click(screen.getByTestId('auto-next-pill-off'));
+      fireEvent.click(screen.getByTestId('auto-next-chip'));
     });
 
     // 从调试属性读取当前随机生成的目标和弦物理 MIDI 音集（包含根音与其余构成音）
@@ -234,16 +234,19 @@ describe('宿主外壳与 ear-trainer 综合练耳插件集成测试', () => {
       );
     });
 
-    // 启动即直接还原为和弦模式第 1 题，不残留“下一题生效”横幅，且可见和弦转位开关与谱号选择器
+    // 启动即直接还原为和弦模式第 1 题，不残留“下一题生效”横幅，且可见和弦转位开关、谱号选择器与参考音“关闭”选项
     expect(screen.queryByTestId('pending-settings-banner')).toBeNull();
-    expect(screen.getByTestId('inversion-pill-on')).toHaveClass('is-active');
+    expect(screen.getByTestId('inversion-chip')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('staff-clef-select')).toBeInTheDocument();
+    const refSelect = screen.getByTestId('ref-select');
+    expect(refSelect).toHaveTextContent('关闭');
+    expect(refSelect).not.toHaveTextContent('无');
 
-    // 切回音程题并进入下一题后可见下行音程开关
+    // 切回音程题并进入下一题后可见下行音程开关芯片
     await act(async () => {
       fireEvent.click(screen.getByTestId('mode-pill-interval'));
       fireEvent.click(screen.getByTestId('next-question-btn'));
     });
-    expect(screen.getByTestId('descending-pill-off')).toHaveClass('is-active');
+    expect(screen.getByTestId('descending-chip')).toHaveAttribute('aria-pressed', 'false');
   });
 });

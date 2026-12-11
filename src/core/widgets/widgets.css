@@ -476,7 +476,8 @@
 .mt-pill-group {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .mt-pill-group-label {
@@ -485,6 +486,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
 }
 
 .mt-pending-dot {
@@ -497,8 +499,8 @@
 
 .mt-pill-track {
   display: inline-flex;
-  background: #0f172a;
-  border: 1px solid #334155;
+  background: #090e1a;
+  border: 1px solid #283548;
   border-radius: 8px;
   padding: 2px;
   gap: 2px;
@@ -510,9 +512,10 @@
   color: #94a3b8;
   font-size: 12px;
   font-weight: 500;
-  padding: 4px 10px;
+  padding: 3px 9px;
   border-radius: 6px;
   cursor: pointer;
+  white-space: nowrap;
   transition: background 0.12s, color 0.12s;
 }
 
@@ -520,7 +523,82 @@
   color: #e2e8f0;
 }
 
-.mt-pill-item.is-active {
+.mt-pill-track.variant-primary .mt-pill-item.is-active {
   background: #2563eb;
   color: #ffffff;
+  font-weight: 600;
+}
+
+.mt-pill-track.variant-subtle .mt-pill-item.is-active {
+  background: #334155;
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.mt-compact-select-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.mt-compact-select {
+  height: 27px;
+  background: #090e1a;
+  color: #e2e8f0;
+  border: 1px solid #283548;
+  border-radius: 8px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.12s;
+}
+
+.mt-compact-select:hover,
+.mt-compact-select:focus {
+  border-color: #475569;
+  outline: none;
+}
+
+.mt-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #283548;
+  background: #090e1a;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.mt-toggle-chip:hover {
+  border-color: #475569;
+  color: #e2e8f0;
+}
+
+.mt-toggle-chip.is-checked {
+  background: rgba(37, 99, 235, 0.16);
+  border-color: rgba(96, 165, 250, 0.55);
+  color: #dbeafe;
+  font-weight: 600;
+}
+
+.mt-toggle-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #475569;
+}
+
+.mt-toggle-chip.is-checked .mt-toggle-dot {
+  background: #60a5fa;
+  box-shadow: 0 0 6px rgba(96, 165, 250, 0.8);
 }

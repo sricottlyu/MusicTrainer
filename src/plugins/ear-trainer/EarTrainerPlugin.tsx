@@ -11,11 +11,13 @@ import {
 } from '../../core/music-theory';
 import type { PluginContext } from '../../core/plugin-system';
 import {
+  CompactSelect,
   GuitarFretboardWindow,
   OptionGrid,
   PianoRollWindow,
   SegmentedPills,
   StaffWidget,
+  ToggleChip,
   type OptionButtonItem,
   type StaffClefMode,
   type StaffNoteItem,
@@ -488,214 +490,206 @@ export const EarTrainerPlugin: React.FC<EarTrainerPluginProps> = ({ context }) =
       data-target-midis={question.targetNotes.map((n) => n.midi).join(',')}
       data-correct-option-id={question.correctOptionId}
     >
-      {/* 第一层：常驻无打断流式参数控制条 */}
+      {/* 第一层：结构化两行常驻工具栏（左对齐主选 + 紧凑下拉 + 右对齐状态开关芯片，彻底消除折行空白） */}
       <section className="et-settings-bar">
         <div className="et-settings-row">
-          <SegmentedPills<EarTrainingMode>
-            label="题型"
-            testIdPrefix="mode-pill"
-            value={pendingSettings.mode}
-            pendingBadge={pendingSettings.mode !== activeSettings.mode}
-            options={[
-              { value: 'single-note', label: '单音' },
-              { value: 'interval', label: '音程' },
-              { value: 'chord', label: '和弦' },
-            ]}
-            onChange={(mode) => updateNextSettings({ mode })}
-          />
-
-          <SegmentedPills<DifficultyTier>
-            label="难度"
-            testIdPrefix="diff-pill"
-            value={pendingSettings.difficulty}
-            pendingBadge={pendingSettings.difficulty !== activeSettings.difficulty}
-            options={[
-              { value: 'beginner', label: '入门' },
-              { value: 'intermediate', label: '进阶' },
-              { value: 'all', label: '全部' },
-              ...(pendingSettings.mode !== 'single-note'
-                ? [{ value: 'custom' as const, label: '自选 ▾' }]
-                : []),
-            ]}
-            onChange={(difficulty) => {
-              updateNextSettings({ difficulty });
-              setShowCustomDrawer(difficulty === 'custom');
-            }}
-          />
-
-          <SegmentedPills<KeySelectionMode>
-            label="调性"
-            testIdPrefix="key-pill"
-            value={pendingSettings.keyMode}
-            options={[
-              { value: 'C_major', label: 'C 大调' },
-              { value: 'common_random', label: '常用调' },
-              { value: 'all_random', label: '15调随机' },
-            ]}
-            onChange={(keyMode) => updateNextSettings({ keyMode })}
-          />
-
-          <SegmentedPills<RangePresetId>
-            label="音域"
-            testIdPrefix="range-pill"
-            value={pendingSettings.rangePreset}
-            options={[
-              { value: 'piano_mid', label: 'C3~C5' },
-              { value: 'guitar_std', label: 'E2~D5(吉他)' },
-            ]}
-            onChange={(rangePreset) => updateNextSettings({ rangePreset })}
-          />
-
-          <SegmentedPills<ReferencePlayMode>
-            label="参考音"
-            testIdPrefix="ref-pill"
-            value={pendingSettings.referenceMode}
-            options={[
-              { value: 'cadence', label: 'I-IV-V-I 走向' },
-              { value: 'tonic-note', label: '主音' },
-              { value: 'a4', label: 'A4' },
-              { value: 'none', label: '无' },
-            ]}
-            onChange={(referenceMode) => updateNextSettings({ referenceMode })}
-          />
-
-          <SegmentedPills<'adaptive' | 'uniform'>
-            label="抽题"
-            testIdPrefix="strategy-pill"
-            value={pendingSettings.selectionStrategy}
-            options={[
-              { value: 'adaptive', label: '弱项自适应' },
-              { value: 'uniform', label: '均匀随机' },
-            ]}
-            onChange={(selectionStrategy) => updateNextSettings({ selectionStrategy })}
-          />
-
-          {pendingSettings.mode === 'interval' && (
-            <SegmentedPills<'on' | 'off'>
-              label="下行音程"
-              testIdPrefix="descending-pill"
-              value={pendingSettings.allowDescending ? 'on' : 'off'}
-              pendingBadge={pendingSettings.allowDescending !== activeSettings.allowDescending}
+          <span className="et-row-tag">出题</span>
+          <div className="et-row-controls">
+            <SegmentedPills<EarTrainingMode>
+              label="题型"
+              variant="primary"
+              testIdPrefix="mode-pill"
+              value={pendingSettings.mode}
+              pendingBadge={pendingSettings.mode !== activeSettings.mode}
               options={[
-                { value: 'off', label: '关' },
-                { value: 'on', label: '含下行' },
+                { value: 'single-note', label: '单音' },
+                { value: 'interval', label: '音程' },
+                { value: 'chord', label: '和弦' },
               ]}
-              onChange={(v) => updateNextSettings({ allowDescending: v === 'on' })}
+              onChange={(mode) => updateNextSettings({ mode })}
             />
-          )}
 
-          {pendingSettings.mode === 'chord' && (
-            <SegmentedPills<'on' | 'off'>
-              label="和弦转位"
-              testIdPrefix="inversion-pill"
-              value={pendingSettings.allowInversions ? 'on' : 'off'}
-              pendingBadge={pendingSettings.allowInversions !== activeSettings.allowInversions}
+            <SegmentedPills<DifficultyTier>
+              label="难度"
+              variant="subtle"
+              testIdPrefix="diff-pill"
+              value={pendingSettings.difficulty}
+              pendingBadge={pendingSettings.difficulty !== activeSettings.difficulty}
               options={[
-                { value: 'off', label: '原位' },
-                { value: 'on', label: '含转位' },
+                { value: 'beginner', label: '入门' },
+                { value: 'intermediate', label: '进阶' },
+                { value: 'all', label: '全部' },
+                ...(pendingSettings.mode !== 'single-note'
+                  ? [{ value: 'custom' as const, label: '自选 ▾' }]
+                  : []),
               ]}
-              onChange={(v) => updateNextSettings({ allowInversions: v === 'on' })}
+              onChange={(difficulty) => {
+                updateNextSettings({ difficulty });
+                setShowCustomDrawer(difficulty === 'custom');
+              }}
             />
-          )}
+
+            <CompactSelect<KeySelectionMode>
+              label="调性"
+              testId="key-select"
+              value={pendingSettings.keyMode}
+              pendingBadge={pendingSettings.keyMode !== activeSettings.keyMode}
+              options={[
+                { value: 'C_major', label: 'C 大调' },
+                { value: 'common_random', label: '常用调随机' },
+                { value: 'all_random', label: '15调全随机' },
+              ]}
+              onChange={(keyMode) => updateNextSettings({ keyMode })}
+            />
+
+            <CompactSelect<RangePresetId>
+              label="音域"
+              testId="range-select"
+              value={pendingSettings.rangePreset}
+              pendingBadge={pendingSettings.rangePreset !== activeSettings.rangePreset}
+              options={[
+                { value: 'piano_mid', label: 'C3~C5' },
+                { value: 'guitar_std', label: 'E2~D5 (吉他)' },
+              ]}
+              onChange={(rangePreset) => updateNextSettings({ rangePreset })}
+            />
+
+            <CompactSelect<ReferencePlayMode>
+              label="参考音"
+              testId="ref-select"
+              value={pendingSettings.referenceMode}
+              pendingBadge={pendingSettings.referenceMode !== activeSettings.referenceMode}
+              options={[
+                { value: 'cadence', label: 'I-IV-V-I 走向' },
+                { value: 'tonic-note', label: '主音' },
+                { value: 'a4', label: '标准音 A4' },
+                { value: 'none', label: '关闭' },
+              ]}
+              onChange={(referenceMode) => updateNextSettings({ referenceMode })}
+            />
+          </div>
+
+          <div className="et-row-right">
+            <ToggleChip
+              label="弱项自适应"
+              testId="adaptive-chip"
+              checked={pendingSettings.selectionStrategy === 'adaptive'}
+              pendingBadge={pendingSettings.selectionStrategy !== activeSettings.selectionStrategy}
+              onChange={(checked) =>
+                updateNextSettings({ selectionStrategy: checked ? 'adaptive' : 'uniform' })
+              }
+            />
+
+            {pendingSettings.mode === 'interval' && (
+              <ToggleChip
+                label="含下行音程"
+                testId="descending-chip"
+                checked={pendingSettings.allowDescending}
+                pendingBadge={pendingSettings.allowDescending !== activeSettings.allowDescending}
+                onChange={(allowDescending) => updateNextSettings({ allowDescending })}
+              />
+            )}
+
+            {pendingSettings.mode === 'chord' && (
+              <ToggleChip
+                label="含和弦转位"
+                testId="inversion-chip"
+                checked={pendingSettings.allowInversions}
+                pendingBadge={pendingSettings.allowInversions !== activeSettings.allowInversions}
+                onChange={(allowInversions) => updateNextSettings({ allowInversions })}
+              />
+            )}
+          </div>
         </div>
 
         <div className="et-settings-row">
-          <SegmentedPills<AnswerViewMode>
-            label="作答视图"
-            testIdPrefix="view-pill"
-            value={immediate.answerView}
-            options={[
-              { value: 'buttons', label: '选项按钮' },
-              { value: 'piano', label: '钢琴窗 (+MIDI)' },
-              { value: 'fretboard', label: '吉他指板' },
-            ]}
-            onChange={(answerView) => updateImmediate({ answerView })}
-          />
-
-          {question.mode !== 'single-note' && (
-            <SegmentedPills<'arpeggio-then-block' | 'arpeggio-up' | 'block'>
-              label="播法"
-              testIdPrefix="playmode-pill"
-              value={
-                immediate.playMode === 'arpeggio-down'
-                  ? 'arpeggio-up'
-                  : immediate.playMode
-              }
+          <span className="et-row-tag">交互</span>
+          <div className="et-row-controls">
+            <SegmentedPills<AnswerViewMode>
+              label="作答"
+              variant="primary"
+              testIdPrefix="view-pill"
+              value={immediate.answerView}
               options={[
-                { value: 'arpeggio-then-block', label: '分解+齐奏' },
-                { value: 'arpeggio-up', label: '仅分解' },
-                { value: 'block', label: '仅齐奏' },
+                { value: 'buttons', label: '选项按钮' },
+                { value: 'piano', label: '钢琴窗 (+MIDI)' },
+                { value: 'fretboard', label: '吉他指板' },
               ]}
-              onChange={(playMode) => {
-                updateImmediate({ playMode });
-                playQuestionAudio(question, playMode);
-              }}
+              onChange={(answerView) => updateImmediate({ answerView })}
             />
-          )}
 
-          {immediate.answerView !== 'buttons' && question.mode !== 'single-note' && (
-            <SegmentedPills<'on' | 'off'>
-              label="提示根音"
-              testIdPrefix="hint-root-pill"
-              value={immediate.hintRootOnInstrument ? 'on' : 'off'}
+            {question.mode !== 'single-note' && (
+              <SegmentedPills<'arpeggio-then-block' | 'arpeggio-up' | 'block'>
+                label="播法"
+                variant="subtle"
+                testIdPrefix="playmode-pill"
+                value={
+                  immediate.playMode === 'arpeggio-down'
+                    ? 'arpeggio-up'
+                    : immediate.playMode
+                }
+                options={[
+                  { value: 'arpeggio-then-block', label: '分解+齐奏' },
+                  { value: 'arpeggio-up', label: '仅分解' },
+                  { value: 'block', label: '仅齐奏' },
+                ]}
+                onChange={(playMode) => {
+                  updateImmediate({ playMode });
+                  playQuestionAudio(question, playMode);
+                }}
+              />
+            )}
+
+            <CompactSelect<'note-name' | 'solfege' | 'hidden'>
+              label="键/品标注"
+              testId="label-select"
+              value={immediate.labelMode}
               options={[
-                { value: 'on', label: '开' },
-                { value: 'off', label: '关' },
+                { value: 'note-name', label: '音名' },
+                { value: 'solfege', label: '首调唱名' },
+                { value: 'hidden', label: '盲弹隐藏' },
               ]}
-              onChange={(v) => {
-                selectedMidisRef.current = [];
-                setSelectedMidis([]);
-                updateImmediate({ hintRootOnInstrument: v === 'on' });
-              }}
+              onChange={(labelMode) => updateImmediate({ labelMode })}
             />
-          )}
+          </div>
 
-          <SegmentedPills<'on' | 'off'>
-            label="五线谱联觉"
-            testIdPrefix="staff-toggle-pill"
-            value={immediate.showStaff ? 'on' : 'off'}
-            options={[
-              { value: 'on', label: '显示' },
-              { value: 'off', label: '隐藏' },
-            ]}
-            onChange={(v) => updateImmediate({ showStaff: v === 'on' })}
-          />
+          <div className="et-row-right">
+            {immediate.answerView !== 'buttons' && question.mode !== 'single-note' && (
+              <ToggleChip
+                label="提示根音"
+                testId="hint-root-chip"
+                checked={immediate.hintRootOnInstrument}
+                onChange={(hintRootOnInstrument) => {
+                  selectedMidisRef.current = [];
+                  setSelectedMidis([]);
+                  updateImmediate({ hintRootOnInstrument });
+                }}
+              />
+            )}
 
-          <SegmentedPills<'note-name' | 'solfege' | 'hidden'>
-            label="键/品标注"
-            testIdPrefix="label-pill"
-            value={immediate.labelMode}
-            options={[
-              { value: 'note-name', label: '音名' },
-              { value: 'solfege', label: '首调唱名' },
-              { value: 'hidden', label: '盲弹隐藏' },
-            ]}
-            onChange={(labelMode) => updateImmediate({ labelMode })}
-          />
-
-          {immediate.answerView === 'fretboard' && (
-            <SegmentedPills<'on' | 'off'>
-              label="品数"
-              testIdPrefix="fretnum-pill"
-              value={immediate.showFretNumbers ? 'on' : 'off'}
-              options={[
-                { value: 'on', label: '显示' },
-                { value: 'off', label: '隐藏' },
-              ]}
-              onChange={(v) => updateImmediate({ showFretNumbers: v === 'on' })}
+            <ToggleChip
+              label="五线谱联觉"
+              testId="staff-toggle-chip"
+              checked={immediate.showStaff}
+              onChange={(showStaff) => updateImmediate({ showStaff })}
             />
-          )}
 
-          <SegmentedPills<'on' | 'off'>
-            label="答对自动下一题"
-            testIdPrefix="auto-next-pill"
-            value={immediate.autoAdvanceOnCorrect ? 'on' : 'off'}
-            options={[
-              { value: 'on', label: '开' },
-              { value: 'off', label: '关' },
-            ]}
-            onChange={(v) => updateImmediate({ autoAdvanceOnCorrect: v === 'on' })}
-          />
+            {immediate.answerView === 'fretboard' && (
+              <ToggleChip
+                label="显示品数"
+                testId="fretnum-chip"
+                checked={immediate.showFretNumbers}
+                onChange={(showFretNumbers) => updateImmediate({ showFretNumbers })}
+              />
+            )}
+
+            <ToggleChip
+              label="答对自动下一题"
+              testId="auto-next-chip"
+              checked={immediate.autoAdvanceOnCorrect}
+              onChange={(autoAdvanceOnCorrect) => updateImmediate({ autoAdvanceOnCorrect })}
+            />
+          </div>
         </div>
 
         {/* 自选题库展开抽屉（无阻塞内联芯片） */}

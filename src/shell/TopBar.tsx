@@ -134,8 +134,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div className="mt-topbar-center">
-        <span className="mt-topbar-section-label">全局音色</span>
-        <div className="mt-inst-switcher">
+        <div className="mt-inst-switcher" aria-label="全局音色">
           {instruments.map((inst) => (
             <button
               key={inst.id}

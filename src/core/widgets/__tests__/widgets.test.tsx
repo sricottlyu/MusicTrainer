@@ -2,10 +2,12 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createSpelledNote } from '../../music-theory';
 import {
+  CompactSelect,
   GuitarFretboardWindow,
   OptionGrid,
   PianoRollWindow,
   StaffWidget,
+  ToggleChip,
 } from '../index';
 
 describe('core/widgets 四大布局解耦音乐视觉组件', () => {
@@ -142,5 +144,41 @@ describe('core/widgets 四大布局解耦音乐视觉组件', () => {
     expect(btn.className).toContain('status-correct');
     fireEvent.click(btn);
     expect(onSelect).toHaveBeenCalledWith('M3');
+  });
+
+  it('CompactSelect 与 ToggleChip 支持紧凑下拉选择及单键开关状态切换', () => {
+    const onSelectChange = vi.fn();
+    const onToggle = vi.fn();
+    render(
+      <div>
+        <CompactSelect
+          label="参考音"
+          testId="ref-select"
+          value="none"
+          options={[
+            { value: 'cadence', label: 'I-IV-V-I 走向' },
+            { value: 'none', label: '关闭' },
+          ]}
+          onChange={onSelectChange}
+        />
+        <ToggleChip
+          label="答对自动下一题"
+          testId="auto-next-chip"
+          checked={true}
+          onChange={onToggle}
+        />
+      </div>
+    );
+
+    const selectEl = screen.getByTestId('ref-select') as HTMLSelectElement;
+    expect(selectEl.value).toBe('none');
+    expect(screen.getByRole('option', { name: '关闭' })).toBeInTheDocument();
+    fireEvent.change(selectEl, { target: { value: 'cadence' } });
+    expect(onSelectChange).toHaveBeenCalledWith('cadence');
+
+    const chipEl = screen.getByTestId('auto-next-chip');
+    expect(chipEl).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(chipEl);
+    expect(onToggle).toHaveBeenCalledWith(false);
   });
 });
