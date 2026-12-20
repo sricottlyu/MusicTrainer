@@ -62,10 +62,10 @@ function linePositionToSpelledNote(
 }
 
 /**
- * 基于 VexFlow 4 的可自适应缩放矢量五线谱积木组件
+ * 基于 VexFlow 4 的可自适应缩放矢量五线谱积木组件（React.memo 减少高频按键重绘）
  * 完全不耦合任何音频或全局状态，可放置于任意尺寸容器中
  */
-export const StaffWidget: React.FC<StaffWidgetProps> = ({
+const StaffWidgetInner: React.FC<StaffWidgetProps> = ({
   clef = 'treble',
   keyId = 'C_major',
   notes,
@@ -88,7 +88,8 @@ export const StaffWidget: React.FC<StaffWidgetProps> = ({
   });
 
   const [containerWidth, setContainerWidth] = useState<number>(380);
-  const [hoverPreview, setHoverPreview] = useState<{ y: number; label: string } | null>(null);
+  const [hoverPreview, setHoverPreview] = useState<{ y: number; label: string; isTouch: boolean } | null>(null);
+  const touchDraggingRef = useRef(false);
 
   const svgHeight = clef === 'grand' ? 245 : 148;
 
@@ -281,14 +282,52 @@ export const StaffWidget: React.FC<StaffWidgetProps> = ({
         <div
           data-testid="staff-interactive-hitarea"
           className="mt-staff-hitarea"
-          onMouseMove={(e) => {
+          onPointerDown={(e) => {
+            if (e.pointerType !== 'touch') return;
+            touchDraggingRef.current = true;
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // 忽略不支持 pointer capture 的测试环境
+            }
             const rect = e.currentTarget.getBoundingClientRect();
             const { note, snappedY } = resolveNoteFromClientY(e.clientY, rect.top);
-            setHoverPreview({ y: snappedY, label: formatSpelledNote(note, true) });
+            setHoverPreview({ y: snappedY, label: formatSpelledNote(note, true), isTouch: true });
           }}
-          onMouseLeave={() => setHoverPreview(null)}
-          onClick={(e) => {
+          onPointerMove={(e) => {
+            if (e.pointerType === 'touch' && !touchDraggingRef.current) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const { note, snappedY } = resolveNoteFromClientY(e.clientY, rect.top);
+            setHoverPreview({
+              y: snappedY,
+              label: formatSpelledNote(note, true),
+              isTouch: e.pointerType === 'touch',
+            });
+          }}
+          onPointerLeave={() => {
+            if (!touchDraggingRef.current) setHoverPreview(null);
+          }}
+          onPointerCancel={() => {
+            touchDraggingRef.current = false;
+            setHoverPreview(null);
+          }}
+          onPointerUp={(e) => {
+            if (e.pointerType !== 'touch' || !touchDraggingRef.current) return;
+            touchDraggingRef.current = false;
+            setHoverPreview(null);
             if (!onStaffNoteClick) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const { note } = resolveNoteFromClientY(e.clientY, rect.top);
+            onStaffNoteClick(note);
+          }}
+          onClick={(e) => {
+            // 触屏落音已在 pointerUp 精确处理，避免重复触发
+            if (
+              (e.nativeEvent as PointerEvent).pointerType === 'touch' ||
+              !onStaffNoteClick
+            ) {
+              return;
+            }
             const rect = e.currentTarget.getBoundingClientRect();
             const { note } = resolveNoteFromClientY(e.clientY, rect.top);
             onStaffNoteClick(note);
@@ -297,7 +336,11 @@ export const StaffWidget: React.FC<StaffWidgetProps> = ({
           {hoverPreview && (
             <div className="mt-staff-ghost-note" style={{ top: `${hoverPreview.y}px` }}>
               <span className="mt-staff-ghost-head" />
-              <span className="mt-staff-ghost-tag">{hoverPreview.label}</span>
+              <span
+                className={`mt-staff-ghost-tag ${hoverPreview.isTouch ? 'is-touch-offset' : ''}`}
+              >
+                {hoverPreview.label}
+              </span>
             </div>
           )}
         </div>
@@ -305,3 +348,5 @@ export const StaffWidget: React.FC<StaffWidgetProps> = ({
     </div>
   );
 };
+
+export const StaffWidget = React.memo(StaffWidgetInner);

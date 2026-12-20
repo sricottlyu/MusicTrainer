@@ -284,3 +284,104 @@
 .et-answer-deck {
   width: 100%;
 }
+
+/* ==================== 移动端 / 触屏紧凑工具栏与参数抽屉 ==================== */
+.et-stage.is-compact {
+  gap: 10px;
+}
+
+.et-settings-bar.is-compact {
+  padding: 8px 10px;
+  gap: 8px;
+}
+
+.et-mobile-quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.et-mobile-params-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: auto;
+}
+
+.et-mobile-params-btn.is-open {
+  border-color: #60a5fa;
+  background: rgba(37, 99, 235, 0.22);
+  color: #dbeafe;
+}
+
+.et-mobile-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #334155;
+}
+
+.et-mobile-drawer .et-row-right {
+  margin-left: 0;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .et-prompt-card,
+  .et-staff-panel {
+    padding: 12px 12px;
+    gap: 10px;
+  }
+
+  .et-primary-btn,
+  .et-secondary-btn,
+  .et-ghost-btn {
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+
+  .et-ab-btn {
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .et-clef-select {
+    height: 32px;
+    font-size: 12px;
+  }
+}
+
+/* 手机横屏紧凑布局：压缩间距，把主要空间留给五线谱与钢琴窗/吉他指板 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .et-stage.is-compact {
+    gap: 6px;
+  }
+
+  .et-settings-bar.is-compact {
+    padding: 5px 8px;
+  }
+
+  .et-middle-deck.with-staff {
+    grid-template-columns: minmax(260px, 1fr) minmax(260px, 1fr);
+    gap: 8px;
+  }
+
+  .et-prompt-card,
+  .et-staff-panel {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+}

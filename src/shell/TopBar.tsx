@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import type {
-  IAudioEngine,
-  IMetronomeEngine,
-  InstrumentId,
-  InstrumentOption,
+import {
+  BUILTIN_INSTRUMENTS,
+  type IAudioEngine,
+  type IMetronomeEngine,
+  type InstrumentId,
+  type InstrumentOption,
 } from '../core/audio-engine';
 import type { IInputService, MidiDeviceInfo } from '../core/input-service';
-import type { MusicPluginDefinition } from '../core/plugin-system';
+import type { MusicPluginDefinition, PlatformCapabilities } from '../core/plugin-system';
 import type { IStatsService, PluginSessionSummary } from '../core/stats-adaptive';
 
 export interface TopBarProps {
@@ -19,11 +20,41 @@ export interface TopBarProps {
   metronome: IMetronomeEngine;
   input: IInputService;
   stats: IStatsService;
+  capabilities: PlatformCapabilities;
+  registerBackHandler?: (handler: () => boolean) => () => void;
+}
+
+const TIME_SIGNATURES: ReadonlyArray<{ label: string; beats: number; unit: 4 | 8 }> = [
+  { label: '4/4', beats: 4, unit: 4 },
+  { label: '3/4', beats: 3, unit: 4 },
+  { label: '6/8', beats: 6, unit: 8 },
+];
+
+function useIsCompactViewport(isTouchPrimary: boolean): boolean {
+  const [compact, setCompact] = useState(() => {
+    if (isTouchPrimary) return true;
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth < 768;
+  });
+
+  useEffect(() => {
+    if (isTouchPrimary) {
+      setCompact(true);
+      return;
+    }
+    const check = () => setCompact(window.innerWidth < 768);
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, [isTouchPrimary]);
+
+  return compact;
 }
 
 /**
- * 宿主全局窄顶栏：仅负责插件切换、全局音色即时切换、节拍器胶囊与 MIDI/战绩简报
- * 绝不干涉下方开放主舞台的内部排版
+ * 宿主全局响应式顶栏：
+ * - 桌面端：单行精致窄顶栏（插件切换、全局音色、节拍器胶囊、键盘琴键开关、MIDI 灯、连对/正确率）
+ * - Android / 窄屏端：隐藏无用的键盘琴键开关与未连接 MIDI 占位，节拍器收纳为悬浮弹出面板，并适配返回键关闭
  */
 export const TopBar: React.FC<TopBarProps> = ({
   plugins,
@@ -35,15 +66,16 @@ export const TopBar: React.FC<TopBarProps> = ({
   metronome,
   input,
   stats,
+  capabilities,
+  registerBackHandler,
 }) => {
-  const [instruments, setInstruments] = useState<InstrumentOption[]>([
-    { id: 'piano', label: '三角钢琴', isBuiltin: true },
-    { id: 'electric-clean', label: '电吉他·清音', isBuiltin: true },
-    { id: 'electric-overdrive', label: '电吉他·过载', isBuiltin: true },
-    { id: 'electric-distortion', label: '电吉他·失真', isBuiltin: true },
-  ]);
+  const isCompact = useIsCompactViewport(capabilities.isTouchPrimary);
+  const [instruments, setInstruments] = useState<InstrumentOption[]>([...BUILTIN_INSTRUMENTS]);
   const [metroRunning, setMetroRunning] = useState(metronome.isRunning);
   const [bpm, setBpm] = useState(metronome.bpm);
+  const [beatsPerBar, setBeatsPerBar] = useState(metronome.beatsPerBar);
+  const [beatUnit, setBeatUnit] = useState<4 | 8>(4);
+  const [metroPopoverOpen, setMetroPopoverOpen] = useState(false);
   const [pulseState, setPulseState] = useState<'off' | 'accent' | 'normal'>('off');
   const [midiDevices, setMidiDevices] = useState<MidiDeviceInfo[]>(() =>
     input.getConnectedMidiDevices()
@@ -89,6 +121,15 @@ export const TopBar: React.FC<TopBarProps> = ({
     };
   }, [metronome]);
 
+  // Android 返回键优先收起节拍器弹出面板
+  useEffect(() => {
+    if (!metroPopoverOpen || !registerBackHandler) return;
+    return registerBackHandler(() => {
+      setMetroPopoverOpen(false);
+      return true;
+    });
+  }, [metroPopoverOpen, registerBackHandler]);
+
   const toggleMetronome = () => {
     if (metronome.isRunning) {
       metronome.stop();
@@ -106,6 +147,12 @@ export const TopBar: React.FC<TopBarProps> = ({
     setBpm(metronome.bpm);
   };
 
+  const selectTimeSignature = (beats: number, unit: 4 | 8) => {
+    metronome.setTimeSignature(beats, unit);
+    setBeatsPerBar(beats);
+    setBeatUnit(unit);
+  };
+
   const toggleKeyboardPiano = () => {
     const next = !kbdPianoOn;
     input.setPianoKeyboardMapEnabled(next);
@@ -115,6 +162,121 @@ export const TopBar: React.FC<TopBarProps> = ({
   const accuracyPct =
     summary.totalAttempts > 0 ? `${Math.round(summary.accuracy * 100)}%` : '--';
 
+  const renderInstrumentSwitcher = () => (
+    <div className="mt-inst-switcher" aria-label="全局音色">
+      {instruments.map((inst) => (
+        <button
+          key={inst.id}
+          type="button"
+          data-testid={`global-inst-${inst.id}`}
+          className={`mt-inst-btn ${activeInstrument === inst.id ? 'is-active' : ''}`}
+          onClick={() => onSelectInstrument(inst.id)}
+        >
+          {inst.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  // ==================== 移动端 / 触屏紧凑顶栏 ====================
+  if (isCompact) {
+    return (
+      <header className="mt-topbar is-compact" data-testid="topbar-compact">
+        <div className="mt-topbar-compact-row">
+          <div className="mt-topbar-compact-left">
+            <select
+              aria-label="切换练习插件"
+              className="mt-plugin-select"
+              value={activePluginId}
+              onChange={(e) => onSelectPlugin(e.target.value)}
+            >
+              {plugins.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+
+            {midiDevices.length > 0 && (
+              <div
+                className="mt-midi-badge is-connected"
+                title={`已连接 MIDI 设备: ${midiDevices.map((d) => d.name).join(', ')}`}
+              >
+                <span className="mt-midi-dot" />
+                MIDI
+              </div>
+            )}
+          </div>
+
+          <div className="mt-topbar-compact-right">
+            <div className="mt-metro-popover-anchor">
+              <button
+                type="button"
+                data-testid="mobile-metro-btn"
+                className={`mt-mobile-metro-btn ${metroRunning ? 'is-running' : ''}`}
+                onClick={() => setMetroPopoverOpen((open) => !open)}
+              >
+                <span className={`mt-metro-led pulse-${pulseState}`} />
+                <span>{bpm}</span>
+              </button>
+
+              {metroPopoverOpen && (
+                <>
+                  <div
+                    className="mt-popover-backdrop"
+                    onClick={() => setMetroPopoverOpen(false)}
+                  />
+                  <div className="mt-metro-popover" data-testid="mobile-metro-popover">
+                    <div className="mt-metro-popover-head">
+                      <span>节拍器</span>
+                      <button
+                        type="button"
+                        className={`mt-metro-main-toggle ${metroRunning ? 'is-running' : ''}`}
+                        onClick={toggleMetronome}
+                      >
+                        {metroRunning ? '停止' : '启动'}
+                      </button>
+                    </div>
+                    <div className="mt-metro-popover-bpm">
+                      <button type="button" onClick={() => adjustBpm(-5)}>-5</button>
+                      <button type="button" onClick={() => adjustBpm(-1)}>-1</button>
+                      <strong>{bpm} BPM</strong>
+                      <button type="button" onClick={() => adjustBpm(1)}>+1</button>
+                      <button type="button" onClick={() => adjustBpm(5)}>+5</button>
+                    </div>
+                    <div className="mt-metro-popover-sigs">
+                      {TIME_SIGNATURES.map((sig) => (
+                        <button
+                          key={sig.label}
+                          type="button"
+                          className={
+                            beatsPerBar === sig.beats && beatUnit === sig.unit ? 'is-active' : ''
+                          }
+                          onClick={() => selectTimeSignature(sig.beats, sig.unit)}
+                        >
+                          {sig.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="mt-stats-capsule is-compact">
+              <span><strong>{summary.currentStreak}</strong>连对</span>
+              <span className="mt-stats-divider">|</span>
+              <span><strong>{accuracyPct}</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-topbar-compact-inst">{renderInstrumentSwitcher()}</div>
+      </header>
+    );
+  }
+
+  // ==================== Windows 桌面端单行窄顶栏 ====================
   return (
     <header className="mt-topbar">
       <div className="mt-topbar-left">
@@ -133,21 +295,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </select>
       </div>
 
-      <div className="mt-topbar-center">
-        <div className="mt-inst-switcher" aria-label="全局音色">
-          {instruments.map((inst) => (
-            <button
-              key={inst.id}
-              type="button"
-              data-testid={`global-inst-${inst.id}`}
-              className={`mt-inst-btn ${activeInstrument === inst.id ? 'is-active' : ''}`}
-              onClick={() => onSelectInstrument(inst.id)}
-            >
-              {inst.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <div className="mt-topbar-center">{renderInstrumentSwitcher()}</div>
 
       <div className="mt-topbar-right">
         <div className="mt-metro-capsule">
@@ -168,14 +316,17 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
         </div>
 
-        <button
-          type="button"
-          className={`mt-kbd-toggle ${kbdPianoOn ? 'is-on' : ''}`}
-          title="开启后可用电脑键盘 A W S E D F T G Y H U J K 直接弹奏音符"
-          onClick={toggleKeyboardPiano}
-        >
-          键盘琴键:{kbdPianoOn ? '开' : '关'}
-        </button>
+        {capabilities.supportsVirtualKeyboardPiano && (
+          <button
+            type="button"
+            data-testid="kbd-piano-toggle"
+            className={`mt-kbd-toggle ${kbdPianoOn ? 'is-on' : ''}`}
+            title="开启后可用电脑键盘 A W S E D F T G Y H U J K 直接弹奏音符"
+            onClick={toggleKeyboardPiano}
+          >
+            键盘琴键:{kbdPianoOn ? '开' : '关'}
+          </button>
+        )}
 
         <div
           className={`mt-midi-badge ${midiDevices.length > 0 ? 'is-connected' : ''}`}

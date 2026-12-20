@@ -47,6 +47,7 @@ export interface GeneratedEarQuestion {
   mode: EarTrainingMode;
   keyId: string;
   knowledgeItemId: string; // 用于弱项自适应追踪，如 'interval:M3', 'chord:power5', 'note-pc:0'
+  direction?: 'up' | 'down'; // 音程题播放方向（用于 preserveOrder 严格还原下行音程播音）
   rootNote: SpelledNote;
   targetNotes: SpelledNote[];
   correctOptionId: string;

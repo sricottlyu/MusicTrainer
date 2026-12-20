@@ -1,21 +1,34 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   formatSpelledNote,
   getSolfegeLabel,
   KEY_SIGNATURE_SPECS,
   midiToDefaultSpelledNote,
 } from '../music-theory';
+import { InstrumentScrollMinimap } from './InstrumentScrollMinimap';
 import type { PitchLabelMode, WidgetHighlightStatus } from './types';
+import { useScrollEdgeFade } from './useScrollEdgeFade';
+import { useTouchSafePress } from './useTouchSafePress';
 
 /** 标准电吉他 6 弦定音：索引 0 为最上方 1 弦高音 E4 (64)，索引 5 为最下方 6 弦低音 E2 (40) */
 export const STANDARD_GUITAR_TUNING: readonly number[] = [64, 59, 55, 50, 45, 40];
 
 const SINGLE_DOT_FRETS = new Set([3, 5, 7, 9, 15, 17, 19, 21]);
 const DOUBLE_DOT_FRETS = new Set([12]);
+const FRET_WIDTH_PX = 58;
+const OPEN_NUT_WIDTH_PX = 56;
+const STRING_BADGE_WIDTH_PX = 44;
+
+const FRET_JUMP_POSITIONS = [
+  { id: '0-5', label: '0~5品', startFret: 0 },
+  { id: '5-12', label: '5~12品', startFret: 5 },
+  { id: '12-17', label: '12~17品', startFret: 12 },
+  { id: '17-22', label: '17~22品', startFret: 17 },
+];
 
 export interface FretInteractionInfo {
   stringIndex: number; // 0 = 1弦(高音), 5 = 6弦(低音)
-  fret: number;        // 0 = 空弦, 1..22 = 品格
+  fret: number; // 0 = 空弦, 1..22 = 品格
   midi: number;
 }
 
@@ -30,13 +43,14 @@ export interface GuitarFretboardWindowProps {
   /** 按物理 MIDI 音高同时高亮整个指板上的同音把位 */
   midiHighlights?: Readonly<Record<number, WidgetHighlightStatus>>;
   activeMidis?: ReadonlySet<number>;
+  isTouchPrimary?: boolean;
   onFretDown?: (info: FretInteractionInfo) => void;
   onFretUp?: (info: FretInteractionInfo) => void;
   className?: string;
 }
 
 /**
- * 1 弦在上、6 弦在下、最左侧保留 0 品空弦列、支持平滑滑动与边缘渐变遮罩的电吉他指板组件
+ * 1 弦在上、6 弦在下、最左侧保留 0 品空弦列、支持平滑滑动、触屏防误触、把位跳转与边缘渐变遮罩的电吉他指板组件
  */
 export const GuitarFretboardWindow: React.FC<GuitarFretboardWindowProps> = ({
   tuning = STANDARD_GUITAR_TUNING,
@@ -47,39 +61,69 @@ export const GuitarFretboardWindow: React.FC<GuitarFretboardWindowProps> = ({
   cellHighlights = {},
   midiHighlights = {},
   activeMidis,
+  isTouchPrimary = false,
   onFretDown,
   onFretUp,
   className = '',
 }) => {
-  const viewportRef = useRef<HTMLDivElement | null>(null);
-  const [pressedCell, setPressedCell] = useState<string | null>(null);
-  const [fadeState, setFadeState] = useState<{ left: boolean; right: boolean }>({
-    left: false,
-    right: true,
-  });
-
+  const [pressedCells, setPressedCells] = useState<Set<string>>(() => new Set());
   const preferFlats = (KEY_SIGNATURE_SPECS[keyId]?.fifths ?? 0) < 0;
   const frets = Array.from({ length: maxFret + 1 }, (_, i) => i);
 
-  const updateEdgeFade = useCallback(() => {
-    const el = viewportRef.current;
-    if (!el) return;
-    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-    const left = el.scrollLeft > 2;
-    const right = maxScroll > 2 && el.scrollLeft < maxScroll - 2;
-    setFadeState((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
-  }, []);
+  const {
+    viewportRef,
+    fadeState,
+    maskClass,
+    scrollMetrics,
+    updateEdgeFade,
+    scrollToPixel,
+    scrollToRatio,
+    handleWheelScroll,
+  } = useScrollEdgeFade<HTMLDivElement>([maxFret]);
 
-  useEffect(() => {
-    updateEdgeFade();
-  }, [updateEdgeFade, maxFret]);
+  const scrollToFret = useCallback(
+    (startFret: number) => {
+      if (startFret <= 0) {
+        scrollToPixel(0, true);
+        return;
+      }
+      const targetLeft = STRING_BADGE_WIDTH_PX + OPEN_NUT_WIDTH_PX + (startFret - 1) * FRET_WIDTH_PX;
+      scrollToPixel(targetLeft, true);
+    },
+    [scrollToPixel]
+  );
 
-  const getMaskClass = () => {
-    if (fadeState.left && fadeState.right) return 'mt-mask-both';
-    if (fadeState.left) return 'mt-mask-left';
-    if (fadeState.right) return 'mt-mask-right';
-    return 'mt-mask-none';
-  };
+  const resolveInfoFromCellKey = useCallback(
+    (cellKey: string): FretInteractionInfo => {
+      const [sStr, fStr] = cellKey.split(':');
+      const stringIndex = Number(sStr);
+      const fret = Number(fStr);
+      const openMidi = tuning[stringIndex] ?? 40;
+      return { stringIndex, fret, midi: openMidi + fret };
+    },
+    [tuning]
+  );
+
+  const pressHandlers = useTouchSafePress<string>({
+    onPressStart: (cellKey) => {
+      setPressedCells((prev) => {
+        if (prev.has(cellKey)) return prev;
+        const next = new Set(prev);
+        next.add(cellKey);
+        return next;
+      });
+      onFretDown?.(resolveInfoFromCellKey(cellKey));
+    },
+    onPressEnd: (cellKey) => {
+      setPressedCells((prev) => {
+        if (!prev.has(cellKey)) return prev;
+        const next = new Set(prev);
+        next.delete(cellKey);
+        return next;
+      });
+      onFretUp?.(resolveInfoFromCellKey(cellKey));
+    },
+  });
 
   const renderCellLabel = (midi: number, isHighlighted: boolean): string => {
     if (labelMode === 'hidden' && !isHighlighted) return '';
@@ -90,20 +134,43 @@ export const GuitarFretboardWindow: React.FC<GuitarFretboardWindowProps> = ({
   };
 
   return (
-    <div className={`mt-instrument-shell ${className}`.trim()}>
+    <div className={`mt-instrument-shell ${isTouchPrimary ? 'is-touch' : ''} ${className}`.trim()}>
+      <div className="mt-instrument-nav">
+        <span className="mt-instrument-hint">
+          {isTouchPrimary ? '把位跳转或拖动滑轨：' : '把位跳转（或滚轮横滑）：'}
+        </span>
+        <div className="mt-octave-jumps">
+          {FRET_JUMP_POSITIONS.filter((pos) => pos.startFret <= maxFret).map((pos) => (
+            <button
+              key={pos.id}
+              type="button"
+              data-testid={`fret-jump-${pos.id}`}
+              className="mt-mini-jump-btn"
+              onClick={() => scrollToFret(pos.startFret)}
+            >
+              {pos.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <InstrumentScrollMinimap
+        metrics={scrollMetrics}
+        startLabel="0品"
+        endLabel={`${maxFret}品`}
+        ariaLabel="指板把位定位滑轨"
+        testId="fretboard-scroll-minimap"
+        onSeekRatio={scrollToRatio}
+      />
+
       <div
         ref={viewportRef}
         data-testid="fretboard-scroll-viewport"
         data-fade-left={String(fadeState.left)}
         data-fade-right={String(fadeState.right)}
-        className={`mt-fretboard-viewport ${getMaskClass()}`}
+        className={`mt-fretboard-viewport ${maskClass}`}
         onScroll={updateEdgeFade}
-        onWheel={(e) => {
-          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-            e.currentTarget.scrollLeft += e.deltaY;
-            updateEdgeFade();
-          }
-        }}
+        onWheel={isTouchPrimary ? undefined : handleWheelScroll}
       >
         <div className="mt-fretboard-board">
           {showFretNumbers && (
@@ -154,9 +221,12 @@ export const GuitarFretboardWindow: React.FC<GuitarFretboardWindowProps> = ({
                     const status: WidgetHighlightStatus =
                       cellHighlights[cellKey] ?? midiHighlights[midi] ?? 'default';
                     const isPressed =
-                      pressedCell === cellKey || (activeMidis?.has(midi) ?? false);
+                      pressedCells.has(cellKey) || (activeMidis?.has(midi) ?? false);
                     const isHighlighted = status !== 'default' || isPressed;
-                    const labelText = renderCellLabel(midi, status === 'correct' || status === 'reference');
+                    const labelText = renderCellLabel(
+                      midi,
+                      status === 'correct' || status === 'reference'
+                    );
 
                     return (
                       <button
@@ -166,20 +236,11 @@ export const GuitarFretboardWindow: React.FC<GuitarFretboardWindowProps> = ({
                         className={`mt-fret-cell ${fret === 0 ? 'is-open-nut' : ''} status-${status} ${
                           isPressed ? 'is-pressed' : ''
                         }`.trim()}
-                        onPointerDown={() => {
-                          setPressedCell(cellKey);
-                          onFretDown?.({ stringIndex, fret, midi });
-                        }}
-                        onPointerUp={() => {
-                          if (pressedCell === cellKey) setPressedCell(null);
-                          onFretUp?.({ stringIndex, fret, midi });
-                        }}
-                        onPointerLeave={() => {
-                          if (pressedCell === cellKey) {
-                            setPressedCell(null);
-                            onFretUp?.({ stringIndex, fret, midi });
-                          }
-                        }}
+                        onPointerDown={(e) => pressHandlers.handlePointerDown(cellKey, e)}
+                        onPointerMove={(e) => pressHandlers.handlePointerMove(cellKey, e)}
+                        onPointerUp={(e) => pressHandlers.handlePointerUp(cellKey, e)}
+                        onPointerLeave={(e) => pressHandlers.handlePointerLeave(cellKey, e)}
+                        onPointerCancel={(e) => pressHandlers.handlePointerCancel(cellKey, e)}
                       >
                         <span
                           className="mt-string-wire"

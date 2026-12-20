@@ -1,15 +1,20 @@
+import {
+  createSharedAudioContextProvider,
+  type SharedAudioContextProvider,
+} from './audio-context-provider';
 import { createGuitarAmpRig, type GuitarAmpRig, type GuitarToneMode } from './guitar-fx';
 import type {
   AudioContextLike,
   ChordPlayMode,
   CustomSoundpackExternalItem,
+  CustomSoundpackProvider,
   IAudioEngine,
   InstrumentId,
   InstrumentOption,
   PlayOptions,
 } from './types';
 
-const BUILTIN_INSTRUMENTS: readonly InstrumentOption[] = [
+export const BUILTIN_INSTRUMENTS: readonly InstrumentOption[] = [
   { id: 'piano', label: '三角钢琴', isBuiltin: true },
   { id: 'electric-clean', label: '电吉他·清音', isBuiltin: true },
   { id: 'electric-overdrive', label: '电吉他·过载', isBuiltin: true },
@@ -58,13 +63,11 @@ interface ActiveVoice {
 }
 
 export interface CreateAudioEngineOptions {
+  contextProvider?: SharedAudioContextProvider;
   audioContextFactory?: () => AudioContextLike;
   fetcher?: typeof fetch;
   samplesBaseUrl?: string;
-  customSoundpackProvider?: {
-    scanCustomSoundpacks: () => Promise<CustomSoundpackExternalItem[]>;
-    readCustomSampleBuffer: (packDirName: string, fileName: string) => Promise<ArrayBuffer>;
-  };
+  customSoundpackProvider?: CustomSoundpackProvider;
 }
 
 /**
@@ -73,8 +76,10 @@ export interface CreateAudioEngineOptions {
 export function createAudioEngine(options: CreateAudioEngineOptions = {}): IAudioEngine {
   const fetcher = options.fetcher ?? globalThis.fetch.bind(globalThis);
   const baseUrl = (options.samplesBaseUrl ?? './samples').replace(/\/$/, '');
+  const ownsProvider = !options.contextProvider;
+  const contextProvider =
+    options.contextProvider ?? createSharedAudioContextProvider(options.audioContextFactory);
 
-  let ctx: AudioContextLike | null = null;
   let activeInstrument: InstrumentId = 'piano';
   let activeGuitarRig: GuitarAmpRig | null = null;
   let pianoMasterBus: GainNode | null = null;
@@ -89,22 +94,10 @@ export function createAudioEngine(options: CreateAudioEngineOptions = {}): IAudi
   const pendingWaitResolvers = new Set<() => void>();
   let voiceCounter = 0;
   let playbackGeneration = 0;
+  let instrumentRequestSeq = 0;
 
   function ensureContext(): AudioContextLike {
-    if (!ctx) {
-      if (options.audioContextFactory) {
-        ctx = options.audioContextFactory();
-      } else {
-        const AudioCtx =
-          globalThis.AudioContext ||
-          (globalThis as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        ctx = new AudioCtx() as unknown as AudioContextLike;
-      }
-    }
-    if (ctx.state === 'suspended') {
-      void ctx.resume();
-    }
-    return ctx;
+    return contextProvider.getContext();
   }
 
   async function loadBuiltinBank(folder: 'piano' | 'electric-clean'): Promise<SampleBank> {
@@ -233,7 +226,7 @@ export function createAudioEngine(options: CreateAudioEngineOptions = {}): IAudi
 
   function releaseVoiceSmoothly(voiceId: string, fadeSec = 0.08): void {
     const voice = activeVoices.get(voiceId);
-    if (!voice || voice.released || !ctx) return;
+    if (!voice || voice.released) return;
     voice.released = true;
 
     if (voice.releaseTimer) {
@@ -241,7 +234,7 @@ export function createAudioEngine(options: CreateAudioEngineOptions = {}): IAudi
       voice.releaseTimer = null;
     }
 
-    const now = ctx.currentTime;
+    const now = contextProvider.getContext().currentTime;
     try {
       voice.gainNode.gain.cancelScheduledValues(now);
       voice.gainNode.gain.setValueAtTime(Math.max(0.0001, voice.currentGain), now);
@@ -362,8 +355,13 @@ export function createAudioEngine(options: CreateAudioEngineOptions = {}): IAudi
     },
 
     async setInstrument(id: InstrumentId): Promise<void> {
+      const reqSeq = ++instrumentRequestSeq;
       const audioCtx = ensureContext();
       await ensureInstrumentReady(id);
+      // 防乱序覆盖：若等待加载期间用户又切换了新音色，则丢弃本次过期切换
+      if (reqSeq !== instrumentRequestSeq) {
+        return;
+      }
 
       if (activeInstrument !== id) {
         // 切换音色时释放旧的电吉他效果链，按新音色重建
@@ -372,9 +370,30 @@ export function createAudioEngine(options: CreateAudioEngineOptions = {}): IAudi
           activeGuitarRig = null;
         }
         activeInstrument = id;
-        getTargetInputBus(audioCtx);
-      } else {
-        getTargetInputBus(audioCtx);
+      }
+      getTargetInputBus(audioCtx);
+    },
+
+    async unlock(): Promise<void> {
+      await contextProvider.unlock();
+    },
+
+    async dispose(): Promise<void> {
+      this.stopAll();
+      if (activeGuitarRig) {
+        activeGuitarRig.dispose();
+        activeGuitarRig = null;
+      }
+      if (pianoMasterBus) {
+        try {
+          pianoMasterBus.disconnect();
+        } catch {
+          // 忽略已断开总线
+        }
+        pianoMasterBus = null;
+      }
+      if (ownsProvider) {
+        await contextProvider.dispose();
       }
     },
 
@@ -421,16 +440,18 @@ export function createAudioEngine(options: CreateAudioEngineOptions = {}): IAudi
     async playChord(midis: number[], mode: ChordPlayMode, opts?: PlayOptions): Promise<void> {
       if (midis.length === 0) return;
       const gen = playbackGeneration;
+      await contextProvider.unlock();
       await ensureInstrumentReady(activeInstrument);
       if (gen !== playbackGeneration) return;
 
       const durationSec = opts?.durationSec ?? 1.15;
       const gapMs = (opts?.arpeggioGapSec ?? 0.32) * 1000;
-      const sortedUp = [...midis].sort((a, b) => a - b);
-      const sortedDown = [...sortedUp].reverse();
+      // preserveOrder 为 true 时严格按传入顺序分解播音（修复下行音程被强行升序播成上行音程的 Bug）
+      const sequence = opts?.preserveOrder ? [...midis] : [...midis].sort((a, b) => a - b);
+      const sortedDown = [...midis].sort((a, b) => b - a);
 
       if (mode === 'block') {
-        for (const m of sortedUp) {
+        for (const m of sequence) {
           this.playNote(m, { ...opts, durationSec });
         }
         await waitCancelable(durationSec * 1000, gen);
@@ -438,7 +459,7 @@ export function createAudioEngine(options: CreateAudioEngineOptions = {}): IAudi
       }
 
       if (mode === 'arpeggio-up' || mode === 'arpeggio-down') {
-        const seq = mode === 'arpeggio-up' ? sortedUp : sortedDown;
+        const seq = mode === 'arpeggio-up' ? sequence : sortedDown;
         for (let i = 0; i < seq.length; i++) {
           if (gen !== playbackGeneration) return;
           this.playNote(seq[i], { ...opts, durationSec: Math.max(0.55, durationSec * 0.8) });
@@ -450,10 +471,10 @@ export function createAudioEngine(options: CreateAudioEngineOptions = {}): IAudi
         return;
       }
 
-      // arpeggio-then-block：先上行分解听清每个构成音，短暂停顿后再齐奏感受整体色彩
-      for (let i = 0; i < sortedUp.length; i++) {
+      // arpeggio-then-block：先分解听清每个构成音（下行音程按高→低顺序），短暂停顿后再齐奏感受整体色彩
+      for (let i = 0; i < sequence.length; i++) {
         if (gen !== playbackGeneration) return;
-        this.playNote(sortedUp[i], { ...opts, durationSec: Math.max(0.45, opts?.arpeggioGapSec ?? 0.32) });
+        this.playNote(sequence[i], { ...opts, durationSec: Math.max(0.45, opts?.arpeggioGapSec ?? 0.32) });
         const keepGoing = await waitCancelable(gapMs, gen);
         if (!keepGoing) return;
       }
@@ -461,7 +482,7 @@ export function createAudioEngine(options: CreateAudioEngineOptions = {}): IAudi
       const pauseOk = await waitCancelable(gapMs * 0.65, gen);
       if (!pauseOk) return;
 
-      for (const m of sortedUp) {
+      for (const m of sequence) {
         this.playNote(m, { ...opts, durationSec });
       }
       await waitCancelable(durationSec * 1000, gen);
@@ -469,6 +490,7 @@ export function createAudioEngine(options: CreateAudioEngineOptions = {}): IAudi
 
     async playCadence(chords: number[][], stepGapSec = 0.48): Promise<void> {
       const gen = playbackGeneration;
+      await contextProvider.unlock();
       await ensureInstrumentReady(activeInstrument);
       if (gen !== playbackGeneration) return;
 

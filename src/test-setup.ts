@@ -19,6 +19,20 @@ if (typeof SVGElement !== 'undefined' && typeof (SVGElement.prototype as SVGGGra
   });
 }
 
+// 为 jsdom 补充 PointerEvent 基础实现，确保触屏手势测试中的 pointerType/pointerId 属性不丢失
+if (typeof globalThis.PointerEvent === 'undefined' && typeof MouseEvent !== 'undefined') {
+  class PointerEventPolyfill extends MouseEvent {
+    readonly pointerId: number;
+    readonly pointerType: string;
+    constructor(type: string, params: PointerEventInit = {}) {
+      super(type, params);
+      this.pointerId = params.pointerId ?? 0;
+      this.pointerType = params.pointerType ?? '';
+    }
+  }
+  globalThis.PointerEvent = PointerEventPolyfill as unknown as typeof PointerEvent;
+}
+
 interface SVGGGraphicsLike extends SVGElement {
   getBBox?: () => { x: number; y: number; width: number; height: number };
 }

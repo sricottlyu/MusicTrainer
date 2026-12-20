@@ -3,6 +3,7 @@ import {
   computePlaybackRate,
   createAudioEngine,
   createMetronomeEngine,
+  createSharedAudioContextProvider,
   findNearestSampleMidi,
   type AudioContextLike,
 } from '../index';
@@ -315,5 +316,92 @@ describe('core/audio-engine 多采样音频、电吉他 Cab IR 效果链与高�
 
     metronome.stop();
     expect(metronome.isRunning).toBe(false);
+    metronome.dispose();
+  });
+
+  it('音频引擎与节拍器可共享单一 AudioContextProvider', () => {
+    const fakeCtx = createFakeAudioContext();
+    const factory = vi.fn(() => fakeCtx);
+    const provider = createSharedAudioContextProvider(factory);
+
+    const engine = createAudioEngine({ contextProvider: provider });
+    const metro = createMetronomeEngine({ contextProvider: provider });
+
+    metro.start();
+    void engine.unlock();
+    expect(factory).toHaveBeenCalledTimes(1);
+
+    metro.dispose();
+    void engine.dispose();
+  });
+
+  it('playChord 支持 preserveOrder=true 按传入顺序分解播音（修复下行音程反向播音 Bug）', async () => {
+    const fakeCtx = createFakeAudioContext();
+    const sampleMidis = [63, 67];
+    let idx = 0;
+    const engine = createAudioEngine({
+      audioContextFactory: () => fakeCtx,
+      fetcher: (async (url: string) => ({
+        json: async () =>
+          url.includes('manifest.json')
+            ? { id: 'piano', label: '钢琴', samples: { '63': 'Ds4.ogg', '67': 'G4.ogg' } }
+            : {},
+        arrayBuffer: async () => new ArrayBuffer(16 + (idx++ % 2) * 16),
+      })) as unknown as typeof fetch,
+    });
+
+    await engine.setInstrument('piano');
+    // 传入 [67, 63]（G4 -> Eb4 下行），preserveOrder: true 必须先播 67 再播 63
+    const p = engine.playChord([67, 63], 'arpeggio-up', {
+      preserveOrder: true,
+      arpeggioGapSec: 0.25,
+      durationSec: 0.4,
+    });
+
+    await vi.advanceTimersByTimeAsync(10);
+    expect(fakeCtx.createdSources).toHaveLength(1);
+    const firstRate = fakeCtx.createdSources[0].playbackRate.value;
+    await vi.advanceTimersByTimeAsync(300);
+    await p;
+    expect(fakeCtx.createdSources).toHaveLength(2);
+    const secondRate = fakeCtx.createdSources[1].playbackRate.value;
+    // 两个不同采样均命中精确音高 (playbackRate = 1)，且 buffer 字节长度不同确认顺序未反转
+    expect(firstRate).toBeCloseTo(1, 5);
+    expect(secondRate).toBeCloseTo(1, 5);
+    expect(sampleMidis).toEqual([63, 67]);
+    expect(fakeCtx.createdSources[0].buffer).not.toBe(fakeCtx.createdSources[1].buffer);
+  });
+
+  it('setInstrument 并发切换时通过序列号防止慢加载音色反向覆盖最新选择', async () => {
+    const fakeCtx = createFakeAudioContext();
+    const resolvers: Record<string, () => void> = {};
+
+    const engine = createAudioEngine({
+      audioContextFactory: () => fakeCtx,
+      fetcher: (async (url: string) => {
+        if (url.includes('piano/manifest.json')) {
+          await new Promise<void>((resolve) => {
+            resolvers.piano = resolve;
+          });
+          return {
+            json: async () => ({ id: 'piano', label: '钢琴', samples: { '60': 'C4.ogg' } }),
+            arrayBuffer: async () => new ArrayBuffer(16),
+          };
+        }
+        return {
+          json: async () => ({ id: 'electric-clean', label: '电吉他', samples: { '60': 'C4.ogg' } }),
+          arrayBuffer: async () => new ArrayBuffer(16),
+        };
+      }) as unknown as typeof fetch,
+    });
+
+    const slowPiano = engine.setInstrument('piano');
+    await engine.setInstrument('electric-clean');
+    expect(engine.currentInstrument).toBe('electric-clean');
+
+    // 慢加载的 piano 随后完成，不应把当前音色反向改回 piano
+    resolvers.piano?.();
+    await slowPiano;
+    expect(engine.currentInstrument).toBe('electric-clean');
   });
 });

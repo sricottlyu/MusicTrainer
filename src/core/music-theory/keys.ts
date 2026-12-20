@@ -15,11 +15,19 @@ const SOLFEGE_BY_SEMITONE_FLAT = [
   '1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7',
 ] as const;
 
+const keySignatureAltersCache = new Map<string, Readonly<Record<NoteStep, AlterValue>>>();
+const scaleNotesCache = new Map<string, readonly SpelledNote[]>();
+
 /**
- * 获取指定五度圈升降数对应的 7 个基本音级调号默认变音表
+ * 获取指定五度圈升降数对应的 7 个基本音级调号默认变音表（内置缓存并返还拷贝防止外部误改）
  */
 export function getKeySignatureStepAlters(keyId: string): Record<NoteStep, AlterValue> {
   const key = KEY_SIGNATURE_SPECS[keyId] ?? KEY_SIGNATURE_SPECS.C_major;
+  const cached = keySignatureAltersCache.get(key.id);
+  if (cached) {
+    return { ...cached };
+  }
+
   const map: Record<NoteStep, AlterValue> = {
     C: 0, D: 0, E: 0, F: 0, G: 0, A: 0, B: 0,
   };
@@ -33,20 +41,28 @@ export function getKeySignatureStepAlters(keyId: string): Record<NoteStep, Alter
       map[FLAT_ORDER[i]] = -1;
     }
   }
-  return map;
+  keySignatureAltersCache.set(key.id, map);
+  return { ...map };
 }
 
 /**
- * 生成指定调号在给定起始八度下的 7 个自然音阶音符
+ * 生成指定调号在给定起始八度下的 7 个自然音阶音符（内置缓存加速高频查表）
  */
 export function getScaleNotes(keyId: string, octave = 4): SpelledNote[] {
   const key = KEY_SIGNATURE_SPECS[keyId];
   if (!key) {
     throw new Error(`未知的调号 ID: ${keyId}`);
   }
+  const cacheKey = `${key.id}:${octave}`;
+  const cached = scaleNotesCache.get(cacheKey);
+  if (cached) {
+    return [...cached];
+  }
   const tonic = createSpelledNote(key.tonic, key.tonicAlter, octave);
   const intervals = key.mode === 'major' ? MAJOR_SCALE_INTERVALS : MINOR_SCALE_INTERVALS;
-  return intervals.map((iv) => transposeByInterval(tonic, iv, 'up'));
+  const result = intervals.map((iv) => transposeByInterval(tonic, iv, 'up'));
+  scaleNotesCache.set(cacheKey, result);
+  return [...result];
 }
 
 /**

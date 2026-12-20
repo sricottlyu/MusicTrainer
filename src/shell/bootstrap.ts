@@ -1,25 +1,13 @@
 import {
   createAudioEngine,
   createMetronomeEngine,
-  type CustomSoundpackExternalItem,
+  createSharedAudioContextProvider,
   type IAudioEngine,
   type IMetronomeEngine,
 } from '../core/audio-engine';
 import { createInputService, type IInputService } from '../core/input-service';
-import {
-  createBridgeStorageAdapter,
-  createLocalStorageAdapter,
-  createStatsService,
-  type IStatsService,
-  type IStorageAdapter,
-} from '../core/stats-adaptive';
-
-interface ElectronWindowBridge {
-  readStorageJson: (namespace: string, key: string) => Promise<unknown>;
-  writeStorageJson: (namespace: string, key: string, value: unknown) => Promise<void>;
-  scanCustomSoundpacks: () => Promise<CustomSoundpackExternalItem[]>;
-  readCustomSampleBuffer: (packDirName: string, fileName: string) => Promise<ArrayBuffer>;
-}
+import { createStatsService, type IStatsService, type IStorageAdapter } from '../core/stats-adaptive';
+import { createPlatformAdapter, type IPlatformAdapter } from '../platform';
 
 export interface HostServices {
   audio: IAudioEngine;
@@ -27,32 +15,47 @@ export interface HostServices {
   input: IInputService;
   storage: IStorageAdapter;
   stats: IStatsService;
+  platform?: IPlatformAdapter;
+  dispose?: () => void;
 }
 
 /**
- * 在宿主层装配底座服务：若处于 Electron 桌面环境则挂载本地文件 IPC 桥，否则自动降级至浏览器存储
+ * 在宿主层统一装配底座服务与平台适配器
+ * - 共享单一 AudioContextProvider 供音频引擎与节拍器复用（移动端节省硬件音频流并避免半解锁静音）
+ * - Android 端不挂载电脑键盘监听器，也不扫描桌面自定义音源目录
  */
-export function createDefaultHostServices(): HostServices {
-  const bridge = (
-    globalThis as unknown as { electronAPI?: ElectronWindowBridge }
-  ).electronAPI;
-
-  const storage: IStorageAdapter = bridge
-    ? createBridgeStorageAdapter(bridge)
-    : createLocalStorageAdapter();
+export function createDefaultHostServices(platformOverride?: IPlatformAdapter): HostServices {
+  const platform = platformOverride ?? createPlatformAdapter();
+  const contextProvider = createSharedAudioContextProvider();
 
   const audio = createAudioEngine({
-    customSoundpackProvider: bridge
-      ? {
-          scanCustomSoundpacks: () => bridge.scanCustomSoundpacks(),
-          readCustomSampleBuffer: (dir, file) => bridge.readCustomSampleBuffer(dir, file),
-        }
+    contextProvider,
+    customSoundpackProvider: platform.capabilities.supportsCustomSoundpacks
+      ? platform.customSoundpackProvider
       : undefined,
   });
 
-  const metronome = createMetronomeEngine();
-  const input = createInputService();
-  const stats = createStatsService(storage);
+  const metronome = createMetronomeEngine({ contextProvider });
 
-  return { audio, metronome, input, storage, stats };
+  const enableKeyboard =
+    platform.capabilities.supportsKeyboardShortcuts ||
+    platform.capabilities.supportsVirtualKeyboardPiano;
+  const input = createInputService({ enableKeyboard });
+  const stats = createStatsService(platform.storage);
+
+  return {
+    audio,
+    metronome,
+    input,
+    storage: platform.storage,
+    stats,
+    platform,
+    dispose() {
+      input.dispose();
+      metronome.dispose();
+      void audio.dispose();
+      void contextProvider.dispose();
+      platform.dispose();
+    },
+  };
 }

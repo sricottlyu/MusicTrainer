@@ -117,8 +117,7 @@ export function generateEarQuestion(
 
     const rootNote = midiToSpelledNoteInKey(rootMidi, keyId);
     const secondNote = transposeByInterval(rootNote, intervalId, direction);
-    const targetNotes: SpelledNote[] =
-      intervalId === 'P1' ? [rootNote, secondNote] : [rootNote, secondNote];
+    const targetNotes: SpelledNote[] = [rootNote, secondNote];
 
     const options: EarQuestionOption[] = activeIntervals.map((id) => {
       const s = INTERVAL_SPECS[id];
@@ -137,6 +136,7 @@ export function generateEarQuestion(
       mode: 'interval',
       keyId,
       knowledgeItemId: chosenItemId,
+      direction,
       rootNote,
       targetNotes,
       correctOptionId: intervalId,

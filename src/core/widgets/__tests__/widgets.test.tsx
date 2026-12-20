@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createSpelledNote } from '../../music-theory';
 import {
@@ -180,5 +180,60 @@ describe('core/widgets 四大布局解耦音乐视觉组件', () => {
     expect(chipEl).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(chipEl);
     expect(onToggle).toHaveBeenCalledWith(false);
+  });
+
+  it('OptionGrid 支持 showHotkeys=false 隐藏键位角标，GuitarFretboardWindow 暴露把位跳转按钮', () => {
+    render(
+      <div>
+        <OptionGrid
+          showHotkeys={false}
+          options={[{ id: 'M3', label: '大三度', hotkey: '1' }]}
+          onSelect={() => {}}
+        />
+        <GuitarFretboardWindow isTouchPrimary />
+      </div>
+    );
+
+    expect(screen.getByTestId('option-btn-M3')).not.toHaveTextContent('1');
+    expect(screen.getByTestId('fret-jump-0-5')).toBeInTheDocument();
+    expect(screen.getByTestId('fret-jump-12-17')).toBeInTheDocument();
+  });
+
+  it('PianoRollWindow 触屏模式下滑动位移取消误触，原地轻点抬起正常触发且不卡键', () => {
+    vi.useFakeTimers();
+    const onDown = vi.fn();
+    const onUp = vi.fn();
+    render(<PianoRollWindow isTouchPrimary onNoteDown={onDown} onNoteUp={onUp} />);
+
+    const c4 = screen.getByTestId('piano-key-60');
+
+    // 1. 模拟手指横向拖动超过阈值（位移 24px）：必须完全取消，0 误触
+    fireEvent.pointerDown(c4, { pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 50 });
+    fireEvent.pointerMove(c4, { pointerType: 'touch', pointerId: 1, clientX: 124, clientY: 52 });
+    fireEvent.pointerUp(c4, { pointerType: 'touch', pointerId: 1, clientX: 124, clientY: 52 });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(onDown).not.toHaveBeenCalled();
+
+    // 2. 模拟手指原地轻点抬起：触发发声并在 260ms 后自动释放
+    fireEvent.pointerDown(c4, { pointerType: 'touch', pointerId: 2, clientX: 100, clientY: 50 });
+    fireEvent.pointerUp(c4, { pointerType: 'touch', pointerId: 2, clientX: 101, clientY: 50 });
+    expect(onDown).toHaveBeenCalledWith(60);
+    act(() => {
+      vi.advanceTimersByTime(280);
+    });
+    expect(onUp).toHaveBeenCalledWith(60);
+
+    // 3. 模拟长按过程中触发 pointerCancel：立即释放不卡键
+    fireEvent.pointerDown(c4, { pointerType: 'touch', pointerId: 3, clientX: 100, clientY: 50 });
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(onDown).toHaveBeenCalledTimes(2);
+    fireEvent.pointerCancel(c4, { pointerType: 'touch', pointerId: 3 });
+    expect(onUp).toHaveBeenCalledTimes(2);
+
+    vi.useRealTimers();
   });
 });

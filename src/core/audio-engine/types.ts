@@ -16,6 +16,8 @@ export interface PlayOptions {
   durationSec?: number;
   velocity?: number;
   arpeggioGapSec?: number;
+  /** 为 true 时分解播放严格保持传入 midis 顺序（如用于下行音程高音→低音播音），否则按升序排列 */
+  preserveOrder?: boolean;
 }
 
 export interface InstrumentOption {
@@ -31,12 +33,18 @@ export interface CustomSoundpackExternalItem {
   samples: Record<string, string>;
 }
 
+export interface CustomSoundpackProvider {
+  scanCustomSoundpacks: () => Promise<CustomSoundpackExternalItem[]>;
+  readCustomSampleBuffer: (packDirName: string, fileName: string) => Promise<ArrayBuffer>;
+}
+
 /** 最小化的 Web Audio 上下文抽象，方便脱离真实声卡在单元测试中精确断言节点拓扑 */
 export interface AudioContextLike {
   readonly currentTime: number;
   readonly state: AudioContextState;
   readonly destination: unknown;
   resume(): Promise<void>;
+  close?(): Promise<void>;
   decodeAudioData(audioData: ArrayBuffer): Promise<AudioBuffer>;
   createGain(): GainNode;
   createBufferSource(): AudioBufferSourceNode;
@@ -50,6 +58,8 @@ export interface IAudioEngine {
   readonly currentInstrument: InstrumentId;
   listInstruments(): Promise<InstrumentOption[]>;
   setInstrument(id: InstrumentId): Promise<void>;
+  unlock(): Promise<void>;
+  dispose(): Promise<void>;
   playNote(midi: number, options?: PlayOptions): string;
   stopNote(voiceId: string): void;
   stopAll(): void;
@@ -69,6 +79,7 @@ export interface IMetronomeEngine {
   readonly beatsPerBar: number;
   start(): void;
   stop(): void;
+  dispose(): void;
   setBpm(bpm: number): void;
   setTimeSignature(beatsPerBar: number, beatUnit?: 4 | 8): void;
   onTick(listener: (tick: MetronomeTickEvent) => void): () => void;

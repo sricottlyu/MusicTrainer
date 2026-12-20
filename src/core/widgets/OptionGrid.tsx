@@ -14,17 +14,20 @@ export interface OptionGridProps {
   options: readonly OptionButtonItem[];
   columns?: number;
   disabled?: boolean;
+  /** 是否显示按键角标（移动端触屏传 false，隐藏键盘数字提示） */
+  showHotkeys?: boolean;
   onSelect: (optionId: string) => void;
   className?: string;
 }
 
 /**
- * 多样式选择题作答按钮网格组件（支持数字/符号快捷键角标与红绿判分高亮态）
+ * 多样式选择题作答按钮网格组件（支持可选数字/符号快捷键角标与红绿判分高亮态）
  */
 export const OptionGrid: React.FC<OptionGridProps> = ({
   options,
   columns,
   disabled = false,
+  showHotkeys = true,
   onSelect,
   className = '',
 }) => {
@@ -48,7 +51,7 @@ export const OptionGrid: React.FC<OptionGridProps> = ({
               if (!isDisabled) onSelect(opt.id);
             }}
           >
-            {opt.hotkey && <span className="mt-option-hotkey">{opt.hotkey}</span>}
+            {showHotkeys && opt.hotkey && <span className="mt-option-hotkey">{opt.hotkey}</span>}
             <span className="mt-option-label">{opt.label}</span>
             {opt.subLabel && <span className="mt-option-sublabel">{opt.subLabel}</span>}
           </button>

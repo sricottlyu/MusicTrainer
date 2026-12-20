@@ -12,6 +12,7 @@ body,
   height: 100%;
   background: #0b1120;
   color: #e2e8f0;
+  overscroll-behavior-y: contain;
 }
 
 .mt-app-shell {
@@ -19,7 +20,12 @@ body,
   flex-direction: column;
   width: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
   background: radial-gradient(circle at top, #131c31 0%, #0b1120 75%);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-sizing: border-box;
 }
 
 .mt-topbar {
@@ -28,11 +34,57 @@ body,
   justify-content: space-between;
   gap: 8px;
   min-height: 46px;
-  padding: 6px 14px;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 14px 6px;
   background: rgba(15, 23, 42, 0.94);
   border-bottom: 1px solid #1e293b;
   backdrop-filter: blur(8px);
   flex-wrap: wrap;
+  position: relative;
+  z-index: 30;
+}
+
+.mt-topbar.is-compact {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 7px;
+}
+
+.mt-topbar-compact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mt-topbar-compact-left,
+.mt-topbar-compact-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mt-topbar-compact-inst {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mt-topbar-compact-inst::-webkit-scrollbar {
+  display: none;
+}
+
+.mt-topbar-compact-inst .mt-inst-switcher {
+  width: 100%;
+  justify-content: space-between;
+  box-sizing: border-box;
+}
+
+.mt-topbar-compact-inst .mt-inst-btn {
+  flex: 1;
+  text-align: center;
+  padding: 6px 8px;
+  font-size: 12px;
 }
 
 .mt-topbar-left,
@@ -58,7 +110,7 @@ body,
   color: #f8fafc;
   border: 1px solid #334155;
   border-radius: 7px;
-  padding: 4px 8px;
+  padding: 5px 8px;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -121,6 +173,123 @@ body,
 
 .mt-metro-toggle.is-running {
   color: #4ade80;
+}
+
+.mt-metro-popover-anchor {
+  position: relative;
+}
+
+.mt-mobile-metro-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #cbd5e1;
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mt-mobile-metro-btn.is-running {
+  border-color: rgba(34, 197, 94, 0.65);
+  color: #4ade80;
+}
+
+.mt-popover-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(2, 6, 23, 0.4);
+}
+
+.mt-metro-popover {
+  position: fixed;
+  top: calc(56px + env(safe-area-inset-top, 0px));
+  right: 12px;
+  z-index: 50;
+  width: min(260px, calc(100vw - 24px));
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mt-metro-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mt-metro-main-toggle {
+  border: none;
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #2563eb;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.mt-metro-main-toggle.is-running {
+  background: #dc2626;
+}
+
+.mt-metro-popover-bpm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mt-metro-popover-bpm button {
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #e2e8f0;
+  border-radius: 8px;
+  min-width: 34px;
+  height: 34px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mt-metro-popover-bpm strong {
+  font-size: 14px;
+  color: #60a5fa;
+  white-space: nowrap;
+}
+
+.mt-metro-popover-sigs {
+  display: flex;
+  gap: 6px;
+}
+
+.mt-metro-popover-sigs button {
+  flex: 1;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #94a3b8;
+  border-radius: 8px;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mt-metro-popover-sigs button.is-active {
+  border-color: #60a5fa;
+  background: rgba(37, 99, 235, 0.25);
+  color: #eff6ff;
 }
 
 .mt-metro-led {
@@ -216,6 +385,12 @@ body,
   color: #cbd5e1;
 }
 
+.mt-stats-capsule.is-compact {
+  padding: 4px 8px;
+  gap: 5px;
+  font-size: 11px;
+}
+
 .mt-stats-capsule strong {
   color: #60a5fa;
 }
@@ -229,4 +404,38 @@ body,
   width: 100%;
   box-sizing: border-box;
   padding: 16px 20px 24px;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .mt-stage-host {
+    padding: 10px 10px 16px;
+  }
+}
+
+/* 手机横屏紧凑顶栏：单行压薄并释放更多纵向视野给钢琴窗与吉他指板 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .mt-topbar.is-compact {
+    flex-direction: row;
+    align-items: center;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 10px 4px;
+    min-height: 40px;
+  }
+
+  .mt-topbar-compact-row {
+    flex: 1;
+  }
+
+  .mt-topbar-compact-inst {
+    order: 2;
+    max-width: 48vw;
+  }
+
+  .mt-topbar-compact-inst .mt-inst-btn {
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+
+  .mt-stage-host {
+    padding: 6px 10px 10px;
+  }
 }

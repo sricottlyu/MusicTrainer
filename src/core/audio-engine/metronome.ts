@@ -1,3 +1,7 @@
+import {
+  createSharedAudioContextProvider,
+  type SharedAudioContextProvider,
+} from './audio-context-provider';
 import type { AudioContextLike, IMetronomeEngine, MetronomeTickEvent } from './types';
 
 const MIN_BPM = 30;
@@ -6,6 +10,7 @@ const LOOKAHEAD_INTERVAL_MS = 25;
 const SCHEDULE_AHEAD_SEC = 0.1;
 
 export interface CreateMetronomeOptions {
+  contextProvider?: SharedAudioContextProvider;
   audioContextFactory?: () => AudioContextLike;
 }
 
@@ -14,7 +19,8 @@ export interface CreateMetronomeOptions {
  * 即使主界面渲染复杂动画，节拍间隔仍由声卡硬件时钟严格锁定不掉拍
  */
 export function createMetronomeEngine(options: CreateMetronomeOptions = {}): IMetronomeEngine {
-  let ctx: AudioContextLike | null = null;
+  const contextProvider =
+    options.contextProvider ?? createSharedAudioContextProvider(options.audioContextFactory);
   let running = false;
   let currentBpm = 100;
   let currentBeatsPerBar = 4;
@@ -26,20 +32,7 @@ export function createMetronomeEngine(options: CreateMetronomeOptions = {}): IMe
   const tickListeners = new Set<(tick: MetronomeTickEvent) => void>();
 
   function ensureContext(): AudioContextLike {
-    if (!ctx) {
-      if (options.audioContextFactory) {
-        ctx = options.audioContextFactory();
-      } else {
-        const AudioCtx =
-          globalThis.AudioContext ||
-          (globalThis as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        ctx = new AudioCtx() as unknown as AudioContextLike;
-      }
-    }
-    if (ctx.state === 'suspended') {
-      void ctx.resume();
-    }
-    return ctx;
+    return contextProvider.getContext();
   }
 
   /**
@@ -113,6 +106,11 @@ export function createMetronomeEngine(options: CreateMetronomeOptions = {}): IMe
         clearInterval(timerId);
         timerId = null;
       }
+    },
+
+    dispose(): void {
+      this.stop();
+      tickListeners.clear();
     },
 
     setBpm(bpm: number): void {

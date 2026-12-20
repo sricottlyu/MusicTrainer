@@ -1,6 +1,17 @@
 # 本地 AI 规则与会话临时文件（按要求忽略）
 GEMINI.md
 .superpowers/
+.agents_progress.md
+
+# Android 签名密钥与本地构建产物（严禁入库）
+android-keystore/
+*.keystore
+*.jks
+android/keystore.properties
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
 
 # 依赖与包管理
 node_modules/

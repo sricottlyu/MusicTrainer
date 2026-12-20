@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   formatSpelledNote,
   getSolfegeLabel,
@@ -6,7 +6,10 @@ import {
   KEY_SIGNATURE_SPECS,
   midiToDefaultSpelledNote,
 } from '../music-theory';
+import { InstrumentScrollMinimap } from './InstrumentScrollMinimap';
 import type { PitchLabelMode, WidgetHighlightStatus } from './types';
+import { useScrollEdgeFade } from './useScrollEdgeFade';
+import { useTouchSafePress } from './useTouchSafePress';
 
 export interface PianoRollWindowProps {
   minMidi?: number; // 默认 21 (A0)
@@ -16,6 +19,7 @@ export interface PianoRollWindowProps {
   keyId?: string;
   highlights?: Readonly<Record<number, WidgetHighlightStatus>>;
   activeMidis?: ReadonlySet<number>;
+  isTouchPrimary?: boolean;
   onNoteDown?: (midi: number) => void;
   onNoteUp?: (midi: number) => void;
   className?: string;
@@ -32,7 +36,7 @@ const OCTAVE_JUMP_MIDIS = [
 ];
 
 /**
- * 88 键可横向平滑滑动、两端边缘自适应透明渐变的钢琴窗组件
+ * 88 键可横向平滑滑动、两端边缘自适应透明渐变、支持触屏多指防误触与全景滑轨定位的钢琴窗组件
  * 完全通过 Props 与回调工作，零外部服务耦合
  */
 export const PianoRollWindow: React.FC<PianoRollWindowProps> = ({
@@ -43,17 +47,12 @@ export const PianoRollWindow: React.FC<PianoRollWindowProps> = ({
   keyId = 'C_major',
   highlights = {},
   activeMidis,
+  isTouchPrimary = false,
   onNoteDown,
   onNoteUp,
   className = '',
 }) => {
-  const viewportRef = useRef<HTMLDivElement | null>(null);
   const [pressedMidis, setPressedMidis] = useState<Set<number>>(() => new Set());
-  const [fadeState, setFadeState] = useState<{ left: boolean; right: boolean }>({
-    left: true,
-    right: true,
-  });
-
   const preferFlats = (KEY_SIGNATURE_SPECS[keyId]?.fifths ?? 0) < 0;
 
   // 预计算 88 键几何横坐标布局
@@ -84,14 +83,16 @@ export const PianoRollWindow: React.FC<PianoRollWindowProps> = ({
     };
   }, [minMidi, maxMidi]);
 
-  const updateEdgeFade = useCallback(() => {
-    const el = viewportRef.current;
-    if (!el) return;
-    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-    const left = el.scrollLeft > 2;
-    const right = maxScroll > 2 && el.scrollLeft < maxScroll - 2;
-    setFadeState((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
-  }, []);
+  const {
+    viewportRef,
+    fadeState,
+    maskClass,
+    scrollMetrics,
+    updateEdgeFade,
+    scrollToPixel,
+    scrollToRatio,
+    handleWheelScroll,
+  } = useScrollEdgeFade<HTMLDivElement>([minMidi, maxMidi]);
 
   const scrollToMidi = useCallback(
     (targetMidi: number, smooth = false) => {
@@ -99,19 +100,35 @@ export const PianoRollWindow: React.FC<PianoRollWindowProps> = ({
       if (!el) return;
       const centerX = layout.midiXCenter.get(targetMidi) ?? layout.totalWidth / 2;
       const targetLeft = Math.max(0, centerX - el.clientWidth / 2);
-      if (typeof el.scrollTo === 'function') {
-        el.scrollTo({ left: targetLeft, behavior: smooth ? 'smooth' : 'auto' });
-      } else {
-        el.scrollLeft = targetLeft;
-      }
-      updateEdgeFade();
+      scrollToPixel(targetLeft, smooth);
     },
-    [layout, updateEdgeFade]
+    [layout, viewportRef, scrollToPixel]
   );
 
   useEffect(() => {
     scrollToMidi(initialCenterMidi, false);
   }, [initialCenterMidi, scrollToMidi]);
+
+  const pressHandlers = useTouchSafePress<number>({
+    onPressStart: (midi) => {
+      setPressedMidis((prev) => {
+        if (prev.has(midi)) return prev;
+        const next = new Set(prev);
+        next.add(midi);
+        return next;
+      });
+      onNoteDown?.(midi);
+    },
+    onPressEnd: (midi) => {
+      setPressedMidis((prev) => {
+        if (!prev.has(midi)) return prev;
+        const next = new Set(prev);
+        next.delete(midi);
+        return next;
+      });
+      onNoteUp?.(midi);
+    },
+  });
 
   const renderKeyLabel = (midi: number): string => {
     if (labelMode === 'hidden') return '';
@@ -121,36 +138,40 @@ export const PianoRollWindow: React.FC<PianoRollWindowProps> = ({
     return formatSpelledNote(midiToDefaultSpelledNote(midi, preferFlats));
   };
 
-  const handlePointerDown = (midi: number) => {
-    setPressedMidis((prev) => {
-      const next = new Set(prev);
-      next.add(midi);
-      return next;
-    });
-    onNoteDown?.(midi);
+  const renderKey = (midi: number, left: number, kind: 'white' | 'black') => {
+    const status = highlights[midi] ?? 'default';
+    const isPressed = pressedMidis.has(midi) || (activeMidis?.has(midi) ?? false);
+    const width = kind === 'white' ? WHITE_KEY_WIDTH : BLACK_KEY_WIDTH;
+
+    return (
+      <button
+        key={midi}
+        type="button"
+        data-testid={`piano-key-${midi}`}
+        style={{ left: `${left}px`, width: `${width}px` }}
+        className={`mt-piano-key mt-piano-${kind} status-${status} ${
+          isPressed ? 'is-pressed' : ''
+        }`.trim()}
+        onPointerDown={(e) => pressHandlers.handlePointerDown(midi, e)}
+        onPointerMove={(e) => pressHandlers.handlePointerMove(midi, e)}
+        onPointerUp={(e) => pressHandlers.handlePointerUp(midi, e)}
+        onPointerLeave={(e) => pressHandlers.handlePointerLeave(midi, e)}
+        onPointerCancel={(e) => pressHandlers.handlePointerCancel(midi, e)}
+      >
+        <span className="mt-piano-key-label">{renderKeyLabel(midi)}</span>
+      </button>
+    );
   };
 
-  const handlePointerRelease = (midi: number) => {
-    setPressedMidis((prev) => {
-      if (!prev.has(midi)) return prev;
-      const next = new Set(prev);
-      next.delete(midi);
-      return next;
-    });
-    onNoteUp?.(midi);
-  };
-
-  const getMaskClass = () => {
-    if (fadeState.left && fadeState.right) return 'mt-mask-both';
-    if (fadeState.left) return 'mt-mask-left';
-    if (fadeState.right) return 'mt-mask-right';
-    return 'mt-mask-none';
-  };
+  const startLabel = formatSpelledNote(midiToDefaultSpelledNote(minMidi, preferFlats));
+  const endLabel = formatSpelledNote(midiToDefaultSpelledNote(maxMidi, preferFlats));
 
   return (
-    <div className={`mt-instrument-shell ${className}`.trim()}>
+    <div className={`mt-instrument-shell ${isTouchPrimary ? 'is-touch' : ''} ${className}`.trim()}>
       <div className="mt-instrument-nav">
-        <span className="mt-instrument-hint">滚轮或滑动切换八度：</span>
+        <span className="mt-instrument-hint">
+          {isTouchPrimary ? '拖动滑轨或滑动琴键切换八度：' : '滚轮或滑动切换八度：'}
+        </span>
         <div className="mt-octave-jumps">
           {OCTAVE_JUMP_MIDIS.map((item) => (
             <button
@@ -159,72 +180,33 @@ export const PianoRollWindow: React.FC<PianoRollWindowProps> = ({
               className="mt-mini-jump-btn"
               onClick={() => scrollToMidi(item.midi, true)}
             >
-              {item.label}
+              {isTouchPrimary ? item.label.replace(' (中央C)', '') : item.label}
             </button>
           ))}
         </div>
       </div>
+
+      <InstrumentScrollMinimap
+        metrics={scrollMetrics}
+        startLabel={startLabel}
+        endLabel={endLabel}
+        ariaLabel="钢琴音域定位滑轨"
+        testId="piano-scroll-minimap"
+        onSeekRatio={scrollToRatio}
+      />
 
       <div
         ref={viewportRef}
         data-testid="piano-scroll-viewport"
         data-fade-left={String(fadeState.left)}
         data-fade-right={String(fadeState.right)}
-        className={`mt-piano-viewport ${getMaskClass()}`}
+        className={`mt-piano-viewport ${maskClass}`}
         onScroll={updateEdgeFade}
-        onWheel={(e) => {
-          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-            e.currentTarget.scrollLeft += e.deltaY;
-            updateEdgeFade();
-          }
-        }}
+        onWheel={isTouchPrimary ? undefined : handleWheelScroll}
       >
         <div className="mt-piano-stage" style={{ width: `${layout.totalWidth}px` }}>
-          {layout.whiteKeys.map(({ midi, left }) => {
-            const status = highlights[midi] ?? 'default';
-            const isPressed = pressedMidis.has(midi) || (activeMidis?.has(midi) ?? false);
-            return (
-              <button
-                key={midi}
-                type="button"
-                data-testid={`piano-key-${midi}`}
-                style={{ left: `${left}px`, width: `${WHITE_KEY_WIDTH}px` }}
-                className={`mt-piano-key mt-piano-white status-${status} ${
-                  isPressed ? 'is-pressed' : ''
-                }`.trim()}
-                onPointerDown={() => handlePointerDown(midi)}
-                onPointerUp={() => handlePointerRelease(midi)}
-                onPointerLeave={() => {
-                  if (pressedMidis.has(midi)) handlePointerRelease(midi);
-                }}
-              >
-                <span className="mt-piano-key-label">{renderKeyLabel(midi)}</span>
-              </button>
-            );
-          })}
-
-          {layout.blackKeys.map(({ midi, left }) => {
-            const status = highlights[midi] ?? 'default';
-            const isPressed = pressedMidis.has(midi) || (activeMidis?.has(midi) ?? false);
-            return (
-              <button
-                key={midi}
-                type="button"
-                data-testid={`piano-key-${midi}`}
-                style={{ left: `${left}px`, width: `${BLACK_KEY_WIDTH}px` }}
-                className={`mt-piano-key mt-piano-black status-${status} ${
-                  isPressed ? 'is-pressed' : ''
-                }`.trim()}
-                onPointerDown={() => handlePointerDown(midi)}
-                onPointerUp={() => handlePointerRelease(midi)}
-                onPointerLeave={() => {
-                  if (pressedMidis.has(midi)) handlePointerRelease(midi);
-                }}
-              >
-                <span className="mt-piano-key-label">{renderKeyLabel(midi)}</span>
-              </button>
-            );
-          })}
+          {layout.whiteKeys.map(({ midi, left }) => renderKey(midi, left, 'white'))}
+          {layout.blackKeys.map(({ midi, left }) => renderKey(midi, left, 'black'))}
         </div>
       </div>
     </div>

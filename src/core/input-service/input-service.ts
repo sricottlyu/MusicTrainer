@@ -62,12 +62,15 @@ function isEditableElementFocused(doc: Document | undefined): boolean {
 export interface CreateInputServiceOptions {
   midiAccessProvider?: () => Promise<FakeMidiAccessLike | null>;
   targetWindow?: Window;
+  /** 是否挂载电脑键盘快捷键与虚拟琴键监听（Android 触屏端传 false，避免冗余监听器） */
+  enableKeyboard?: boolean;
 }
 
 /**
  * 创建与界面解耦的 MIDI 硬件 + 电脑键盘统一输入总线
  */
 export function createInputService(options: CreateInputServiceOptions = {}): IInputService {
+  const enableKeyboard = options.enableKeyboard ?? true;
   const win = options.targetWindow ?? (typeof window !== 'undefined' ? window : undefined);
   const noteOnListeners = new Set<(event: NoteInputEvent) => void>();
   const noteOffListeners = new Set<(event: NoteOffInputEvent) => void>();
@@ -76,6 +79,7 @@ export function createInputService(options: CreateInputServiceOptions = {}): IIn
 
   let pianoKeyboardEnabled = false;
   let midiAccess: FakeMidiAccessLike | null = null;
+  let initPromise: Promise<void> | null = null;
   const boundInputs = new Map<string, { input: FakeMidiInputLike; handler: (ev: { data: Uint8Array }) => void }>();
   const heldKeyboardMidis = new Set<number>();
 
@@ -214,23 +218,33 @@ export function createInputService(options: CreateInputServiceOptions = {}): IIn
     }
   };
 
-  if (win) {
+  if (win && enableKeyboard) {
     win.addEventListener('keydown', handleKeyDown);
     win.addEventListener('keyup', handleKeyUp);
   }
 
   return {
+    get keyboardEnabled(): boolean {
+      return enableKeyboard;
+    },
+
     async init(): Promise<void> {
-      const provider = options.midiAccessProvider ?? defaultMidiProvider;
-      midiAccess = await provider();
-      if (midiAccess) {
-        midiAccess.onstatechange = () => syncMidiInputs();
-        syncMidiInputs();
-      }
+      // 幂等初始化：避免插件重渲染或设置变更时重复请求 Web MIDI 权限
+      if (initPromise) return initPromise;
+      initPromise = (async () => {
+        const provider = options.midiAccessProvider ?? defaultMidiProvider;
+        midiAccess = await provider();
+        if (midiAccess) {
+          midiAccess.onstatechange = () => syncMidiInputs();
+          syncMidiInputs();
+        }
+      })();
+      return initPromise;
     },
 
     dispose(): void {
-      if (win) {
+      initPromise = null;
+      if (win && enableKeyboard) {
         win.removeEventListener('keydown', handleKeyDown);
         win.removeEventListener('keyup', handleKeyUp);
       }
@@ -240,7 +254,13 @@ export function createInputService(options: CreateInputServiceOptions = {}): IIn
       boundInputs.clear();
       if (midiAccess) {
         midiAccess.onstatechange = null;
+        midiAccess = null;
       }
+      noteOnListeners.clear();
+      noteOffListeners.clear();
+      deviceListeners.clear();
+      shortcutListeners.clear();
+      heldKeyboardMidis.clear();
     },
 
     getConnectedMidiDevices(): MidiDeviceInfo[] {
@@ -268,10 +288,14 @@ export function createInputService(options: CreateInputServiceOptions = {}): IIn
     },
 
     isPianoKeyboardMapEnabled(): boolean {
-      return pianoKeyboardEnabled;
+      return enableKeyboard && pianoKeyboardEnabled;
     },
 
     setPianoKeyboardMapEnabled(enabled: boolean): void {
+      if (!enableKeyboard) {
+        pianoKeyboardEnabled = false;
+        return;
+      }
       pianoKeyboardEnabled = enabled;
       if (!enabled) {
         for (const midi of heldKeyboardMidis) {

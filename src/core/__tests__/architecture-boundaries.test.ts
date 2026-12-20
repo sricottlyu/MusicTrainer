@@ -21,12 +21,12 @@ function collectSourceFiles(dir: string): string[] {
 describe('架构解耦三条红线守卫测试', () => {
   const srcRoot = path.resolve(__dirname, '..', '..');
 
-  it('红线一：core/widgets 视觉积木严禁直接导入 audio-engine、input-service、stats-adaptive、shell 或 plugins', () => {
+  it('红线一：core/widgets 视觉积木严禁直接导入 audio-engine、input-service、stats-adaptive、practice-session、shell、plugins、platform 或 Capacitor', () => {
     const widgetFiles = collectSourceFiles(path.join(srcRoot, 'core', 'widgets'));
     expect(widgetFiles.length).toBeGreaterThan(0);
 
     const forbiddenPattern =
-      /from\s+['"][^'"]*(audio-engine|input-service|stats-adaptive|shell|plugins)[^'"]*['"]/;
+      /from\s+['"][^'"]*(audio-engine|input-service|stats-adaptive|practice-session|shell|plugins|platform|@capacitor)[^'"]*['"]/;
     for (const file of widgetFiles) {
       const code = fs.readFileSync(file, 'utf-8');
       expect(code, `违规越界导入于文件: ${file}`).not.toMatch(forbiddenPattern);
@@ -54,7 +54,7 @@ describe('架构解耦三条红线守卫测试', () => {
     }
   });
 
-  it('红线三：core 与 plugins 生产代码严禁直接调用 Node fs 或 window.electronAPI', () => {
+  it('红线三：core 与 plugins 生产代码严禁直接调用 Node fs、Electron 或 Capacitor/platform 实现层', () => {
     const files = [
       ...collectSourceFiles(path.join(srcRoot, 'core')),
       ...collectSourceFiles(path.join(srcRoot, 'plugins')),
@@ -63,6 +63,9 @@ describe('架构解耦三条红线守卫测试', () => {
       const code = fs.readFileSync(file, 'utf-8');
       expect(code, `核心/插件代码违规直接使用 node:fs: ${file}`).not.toMatch(/from\s+['"](node:)?fs(\/promises)?['"]/);
       expect(code, `核心/插件代码违规直接耦合 electronAPI: ${file}`).not.toContain('electronAPI');
+      expect(code, `核心/插件代码违规直接导入 electron: ${file}`).not.toMatch(/from\s+['"]electron['"]/);
+      expect(code, `核心/插件代码违规直接导入 @capacitor: ${file}`).not.toMatch(/from\s+['"]@capacitor\//);
+      expect(code, `核心/插件代码违规直接导入 platform 实现层: ${file}`).not.toMatch(/from\s+['"][^'"]*platform['"]/);
     }
   });
 });

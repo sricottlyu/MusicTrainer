@@ -23,6 +23,8 @@ function createTestHarness() {
     setInstrument: vi.fn(async (id: string) => {
       currentInst = id;
     }),
+    unlock: vi.fn(async () => {}),
+    dispose: vi.fn(async () => {}),
     playNote: vi.fn((midi: number) => {
       playedNotes.push(midi);
       return `v_${midi}`;
@@ -51,6 +53,7 @@ function createTestHarness() {
     stop: vi.fn(() => {
       metroRunning = false;
     }),
+    dispose: vi.fn(),
     setBpm: vi.fn((b: number) => {
       metroBpm = b;
     }),
@@ -248,5 +251,50 @@ describe('宿主外壳与 ear-trainer 综合练耳插件集成测试', () => {
       fireEvent.click(screen.getByTestId('next-question-btn'));
     });
     expect(screen.getByTestId('descending-chip')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('Android 触屏模式隐藏键盘琴键开关与 <kbd> 角标，并提供紧凑顶栏、节拍器弹窗与参数抽屉', async () => {
+    const h = createTestHarness();
+    await act(async () => {
+      render(
+        <App
+          services={{
+            audio: h.audio,
+            metronome: h.metronome,
+            input: h.input,
+            storage: h.storage,
+            stats: h.stats,
+          }}
+          platformCapabilities={{
+            platformType: 'android',
+            isTouchPrimary: true,
+            supportsKeyboardShortcuts: false,
+            supportsVirtualKeyboardPiano: false,
+            supportsCustomSoundpacks: false,
+            supportsHaptics: true,
+          }}
+        />
+      );
+    });
+
+    // 1. 紧凑顶栏与无桌面键盘冗余要素
+    expect(screen.getByTestId('app-shell')).toHaveAttribute('data-platform', 'android');
+    expect(screen.getByTestId('topbar-compact')).toBeInTheDocument();
+    expect(screen.queryByTestId('kbd-piano-toggle')).toBeNull();
+    expect(document.querySelectorAll('kbd').length).toBe(0);
+
+    // 2. 节拍器紧凑悬浮面板可打开
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('mobile-metro-btn'));
+    });
+    expect(screen.getByTestId('mobile-metro-popover')).toBeInTheDocument();
+
+    // 3. 参数抽屉默认收起，点击“参数”按钮展开后可访问全部设置
+    expect(screen.queryByTestId('mobile-params-drawer')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('mobile-params-toggle'));
+    });
+    expect(screen.getByTestId('mobile-params-drawer')).toBeInTheDocument();
+    expect(screen.getByTestId('ref-select')).toBeInTheDocument();
   });
 });

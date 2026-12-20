@@ -36,6 +36,7 @@ export interface FakeMidiAccessLike {
 }
 
 export interface IInputService {
+  readonly keyboardEnabled: boolean;
   init(): Promise<void>;
   dispose(): void;
   getConnectedMidiDevices(): MidiDeviceInfo[];

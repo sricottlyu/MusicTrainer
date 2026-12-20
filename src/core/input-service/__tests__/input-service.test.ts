@@ -82,4 +82,32 @@ describe('core/input-service 多通道输入总线', () => {
     document.body.removeChild(input);
     service.dispose();
   });
+
+  it('enableKeyboard=false 时不绑定任何电脑键盘监听器且 init() 严格幂等', async () => {
+    const midiProvider = vi.fn(async () => null);
+    const service = createInputService({
+      enableKeyboard: false,
+      midiAccessProvider: midiProvider,
+    });
+
+    expect(service.keyboardEnabled).toBe(false);
+    await service.init();
+    await service.init();
+    expect(midiProvider).toHaveBeenCalledTimes(1);
+
+    const shortcuts: string[] = [];
+    const notes: number[] = [];
+    service.onShortcut((a) => shortcuts.push(a.type));
+    service.onNoteOn((e) => notes.push(e.midi));
+
+    service.setPianoKeyboardMapEnabled(true);
+    expect(service.isPianoKeyboardMapEnabled()).toBe(false);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA' }));
+    expect(shortcuts).toEqual([]);
+    expect(notes).toEqual([]);
+
+    service.dispose();
+  });
 });
