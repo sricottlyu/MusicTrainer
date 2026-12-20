@@ -1,8 +1,8 @@
 import type React from 'react';
 import { useCallback, useEffect, useRef } from 'react';
 
-const TOUCH_HOLD_CONFIRM_MS = 85;
-const TOUCH_MOVE_CANCEL_PX = 10;
+const TOUCH_HOLD_CONFIRM_MS = 110;
+const TOUCH_MOVE_CANCEL_PX = 8;
 const TOUCH_TAP_RELEASE_MS = 260;
 
 interface ActiveTouchRecord<K> {

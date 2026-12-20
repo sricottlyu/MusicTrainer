@@ -1,6 +1,6 @@
 {
   "name": "music-trainer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "基于插件化微内核底座架构的跨平台音乐与乐理综合训练软件（Windows / Android）",
   "type": "module",

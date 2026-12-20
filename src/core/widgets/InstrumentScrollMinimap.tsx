@@ -10,9 +10,19 @@ export interface InstrumentScrollMinimapProps {
   testId?: string;
 }
 
+const DIRECTION_LOCK_THRESHOLD_PX = 6;
+
+interface TouchGestureState {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  mode: 'pending' | 'horizontal-scrub' | 'vertical-scroll';
+}
+
 /**
  * 钢琴窗 / 吉他指板全景迷你拖动滑轨条
- * 允许在手机触屏上单指自由快速拖动定位音区与品位，完全不触碰下方琴键或琴弦
+ * - 鼠标：pointerDown 立即捕获拖动
+ * - 触屏：方向锁消歧，纵向滑动直接放行页面上下滚屏，横向拖动才接管滑轨定位，原地轻点直接跳转
  */
 export const InstrumentScrollMinimap: React.FC<InstrumentScrollMinimapProps> = ({
   metrics,
@@ -23,7 +33,8 @@ export const InstrumentScrollMinimap: React.FC<InstrumentScrollMinimapProps> = (
   testId = 'instrument-scroll-minimap',
 }) => {
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const draggingRef = useRef(false);
+  const mouseDraggingRef = useRef(false);
+  const touchGestureRef = useRef<TouchGestureState | null>(null);
 
   const seekFromClientX = useCallback(
     (clientX: number) => {
@@ -61,23 +72,80 @@ export const InstrumentScrollMinimap: React.FC<InstrumentScrollMinimapProps> = (
         tabIndex={0}
         className="mt-minimap-track"
         onPointerDown={(e) => {
-          draggingRef.current = true;
-          try {
-            e.currentTarget.setPointerCapture(e.pointerId);
-          } catch {
-            // 部分测试环境不支持 pointer capture
+          if (e.pointerType !== 'touch') {
+            mouseDraggingRef.current = true;
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // 部分测试环境不支持 pointer capture
+            }
+            seekFromClientX(e.clientX);
+            return;
           }
-          seekFromClientX(e.clientX);
+
+          // 触屏不立刻抢占 pointer capture，也不立刻跳转，等待位移方向判断
+          touchGestureRef.current = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            mode: 'pending',
+          };
         }}
         onPointerMove={(e) => {
-          if (!draggingRef.current) return;
-          seekFromClientX(e.clientX);
+          if (e.pointerType !== 'touch') {
+            if (!mouseDraggingRef.current) return;
+            seekFromClientX(e.clientX);
+            return;
+          }
+
+          const g = touchGestureRef.current;
+          if (!g || g.pointerId !== e.pointerId) return;
+
+          if (g.mode === 'pending') {
+            const dx = Math.abs(e.clientX - g.startX);
+            const dy = Math.abs(e.clientY - g.startY);
+            if (dy > DIRECTION_LOCK_THRESHOLD_PX && dy > dx) {
+              // 纵向意图明确：交还浏览器原生 pan-y 滚屏
+              g.mode = 'vertical-scroll';
+              return;
+            }
+            if (dx > DIRECTION_LOCK_THRESHOLD_PX && dx >= dy) {
+              g.mode = 'horizontal-scrub';
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // 忽略不支持 pointer capture 的测试环境
+              }
+              seekFromClientX(e.clientX);
+            }
+            return;
+          }
+
+          if (g.mode === 'horizontal-scrub') {
+            seekFromClientX(e.clientX);
+          }
         }}
-        onPointerUp={() => {
-          draggingRef.current = false;
+        onPointerUp={(e) => {
+          if (e.pointerType !== 'touch') {
+            mouseDraggingRef.current = false;
+            return;
+          }
+
+          const g = touchGestureRef.current;
+          touchGestureRef.current = null;
+          if (g && g.pointerId === e.pointerId && g.mode === 'pending') {
+            // 原地轻点滑轨：直接跳转定位
+            seekFromClientX(e.clientX);
+          }
         }}
-        onPointerCancel={() => {
-          draggingRef.current = false;
+        onPointerCancel={(e) => {
+          if (e.pointerType !== 'touch') {
+            mouseDraggingRef.current = false;
+            return;
+          }
+          if (touchGestureRef.current?.pointerId === e.pointerId) {
+            touchGestureRef.current = null;
+          }
         }}
       >
         <div

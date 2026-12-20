@@ -136,9 +136,7 @@ export const GuitarFretboardWindow: React.FC<GuitarFretboardWindowProps> = ({
   return (
     <div className={`mt-instrument-shell ${isTouchPrimary ? 'is-touch' : ''} ${className}`.trim()}>
       <div className="mt-instrument-nav">
-        <span className="mt-instrument-hint">
-          {isTouchPrimary ? '把位跳转或拖动滑轨：' : '把位跳转（或滚轮横滑）：'}
-        </span>
+        {!isTouchPrimary && <span className="mt-instrument-hint">把位跳转（或滚轮横滑）：</span>}
         <div className="mt-octave-jumps">
           {FRET_JUMP_POSITIONS.filter((pos) => pos.startFret <= maxFret).map((pos) => (
             <button

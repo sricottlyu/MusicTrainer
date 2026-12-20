@@ -46,6 +46,13 @@
 - Vite `manualChunks` 独立拆分 `react` 与 `vexflow`，主业务包降至 ~88 KB（gzip ~30 KB），优化 Android WebView 冷启动速度；
 - Windows 端使用 `electron-builder` 输出 64 位 NSIS 标准安装包与高压缩便携 `.7z` 压缩包，均嵌入多尺寸品牌图标 `resources/icon.ico`。
 
+### 2.4 v0.2.1 竖屏真机修复与全区域上下滑屏
+基于 Android 真机录屏定位并根治了 4 项移动端体验问题：
+- **Android 15 (API 35) Edge-to-Edge 系统栏与挖孔屏避让**：在 `MainActivity.java` 通过 `WindowCompat`、`WindowInsetsControllerCompat` 与 `ViewCompat.setOnApplyWindowInsetsListener` 显式消费 `systemBars | displayCutout` 并填充 `#0b1120` 深蓝背景，彻底消除竖屏状态栏与横屏挖孔重叠。
+- **根治竖屏横向撑爆**：给根容器、`mt-stage-host`、`.et-middle-deck` 及各卡片/乐器外壳统一补齐 `min-width: 0; max-width: 100%; overflow-x: hidden;`（Grid 使用 `minmax(0, 1fr)`）；`StaffWidget` 新增 `compact` 模式并为 SVG 设置 `viewBox` 等比缩放防裁切。
+- **钢琴窗、吉他指板与蓝色滑轨全区域上下滚屏**：`.mt-piano-viewport` / `.mt-fretboard-viewport` / 琴键与品格升级为 `touch-action: pan-x pan-y;`；`.mt-minimap-track` 升级为 `touch-action: pan-y;` 并引入方向锁（纵滑直接放行页面上下滚动，横拖接管滑轨，原地轻点直接跳转）。
+- **竖屏一屏紧凑精修**：移动端快捷条（`题型 / 作答 / 参数`）与播控三按钮（`重播 / 参考音 / 下一题`）均收紧为单行不换行，触屏隐藏冗余乐器引导文字。
+
 ---
 
 <a id="english"></a>
@@ -93,3 +100,10 @@ Selected **Electron (Windows) + Capacitor 7 (Android)** to share >95% of applica
 ### 2.3 Bundling & Packaging Optimization
 - Vite `manualChunks` splits `react` and `vexflow`, trimming the main app chunk to ~88 KB (~30 KB gzipped) for faster WebView startup;
 - Windows packaging uses `electron-builder` to output both an NSIS x64 installer and a high-compression portable x64 `.7z` archive with multi-size icon `resources/icon.ico`.
+
+### 2.4 v0.2.1 Portrait Layout Fixes & Full-Area Vertical Scrolling
+Resolved four real-device Android usability issues captured on screen recording:
+- **Android 15 (API 35) Edge-to-Edge System Bar & Cutout Insets**: `MainActivity.java` applies `systemBars | displayCutout` padding with `#0b1120` background via `WindowCompat`, `WindowInsetsControllerCompat`, and `ViewCompat.setOnApplyWindowInsetsListener`, preventing status-bar and cutout overlaps in both portrait and landscape.
+- **Zero Horizontal Overflow in Portrait**: Added `min-width: 0; max-width: 100%; overflow-x: hidden;` across root, stage, grid cards, and instrument shells (using `minmax(0, 1fr)` tracks); added `compact` mode and responsive SVG `viewBox` scaling to `StaffWidget`.
+- **Vertical Page Scrolling Across Piano, Fretboard, and Scrub Bar**: Updated piano/fretboard viewports and keys/frets to `touch-action: pan-x pan-y;`; updated the minimap track to `touch-action: pan-y;` with gesture direction locking so vertical drags scroll the page smoothly while horizontal drags scrub and taps jump.
+- **Compact Portrait Ergonomics**: Kept the mobile quick toolbar (`Mode / View / Params`) and the three prompt action buttons on single rows without wrapping, and hid redundant touch hint labels above instruments.

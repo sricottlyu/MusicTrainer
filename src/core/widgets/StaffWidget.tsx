@@ -25,6 +25,8 @@ export interface StaffWidgetProps {
   notes: readonly StaffNoteItem[];
   renderAsChord?: boolean;
   interactive?: boolean;
+  /** 紧凑模式（用于手机竖屏/横屏等受限高度场景，通过 SVG viewBox 等比缩放并杜绝裁切） */
+  compact?: boolean;
   onStaffNoteClick?: (note: SpelledNote) => void;
   className?: string;
 }
@@ -71,6 +73,7 @@ const StaffWidgetInner: React.FC<StaffWidgetProps> = ({
   notes,
   renderAsChord = true,
   interactive = false,
+  compact = false,
   onStaffNoteClick,
   className = '',
 }) => {
@@ -87,18 +90,27 @@ const StaffWidgetInner: React.FC<StaffWidgetProps> = ({
     bassSpacing: 10,
   });
 
-  const [containerWidth, setContainerWidth] = useState<number>(380);
+  const [containerWidth, setContainerWidth] = useState<number>(360);
   const [hoverPreview, setHoverPreview] = useState<{ y: number; label: string; isTouch: boolean } | null>(null);
   const touchDraggingRef = useRef(false);
 
-  const svgHeight = clef === 'grand' ? 245 : 148;
+  const baseSvgHeight = clef === 'grand' ? 245 : 148;
+  const displayHeight = compact ? (clef === 'grand' ? 178 : 112) : baseSvgHeight;
+  const scaleY = displayHeight / baseSvgHeight;
 
   useEffect(() => {
     const el = hostRef.current;
     if (!el) return;
     const measure = () => {
-      const w = el.clientWidth;
-      if (w > 120) setContainerWidth(w);
+      const rawW = el.clientWidth;
+      if (rawW > 120) {
+        const viewportCap =
+          typeof window !== 'undefined' && window.innerWidth > 0
+            ? Math.max(240, window.innerWidth - 20)
+            : rawW;
+        const clamped = Math.min(rawW, viewportCap);
+        setContainerWidth((prev) => (Math.abs(prev - clamped) < 1 ? prev : clamped));
+      }
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -113,7 +125,15 @@ const StaffWidgetInner: React.FC<StaffWidgetProps> = ({
 
     const width = Math.max(260, containerWidth);
     const renderer = new Renderer(container, Renderer.Backends.SVG);
-    renderer.resize(width, svgHeight);
+    renderer.resize(width, baseSvgHeight);
+    const svgEl = container.querySelector('svg');
+    if (svgEl) {
+      svgEl.setAttribute('viewBox', `0 0 ${width} ${baseSvgHeight}`);
+      svgEl.setAttribute('preserveAspectRatio', 'xMinYMid meet');
+      svgEl.style.width = '100%';
+      svgEl.style.height = '100%';
+      svgEl.style.display = 'block';
+    }
     const context = renderer.getContext();
 
     const keySpec = KEY_SIGNATURE_SPECS[keyId] ?? KEY_SIGNATURE_SPECS.C_major;
@@ -247,10 +267,10 @@ const StaffWidgetInner: React.FC<StaffWidgetProps> = ({
         voice.draw(context, stave);
       }
     }
-  }, [clef, keyId, notes, renderAsChord, containerWidth, svgHeight]);
+  }, [clef, keyId, notes, renderAsChord, containerWidth, baseSvgHeight]);
 
   const resolveNoteFromClientY = (clientY: number, rectTop: number): { note: SpelledNote; snappedY: number } => {
-    const localY = clientY - rectTop;
+    const localY = (clientY - rectTop) / scaleY;
     const m = staveMetricsRef.current;
 
     if (clef === 'grand' && m.bassTopY !== null && localY > (m.trebleTopY + 4 * m.trebleSpacing + m.bassTopY) / 2) {
@@ -258,7 +278,7 @@ const StaffWidgetInner: React.FC<StaffWidgetProps> = ({
       const halfRounded = Math.max(-2.5, Math.min(6.5, Math.round(rawLine * 2) / 2));
       return {
         note: linePositionToSpelledNote(halfRounded, 'bass', keyId),
-        snappedY: m.bassTopY + halfRounded * m.bassSpacing,
+        snappedY: (m.bassTopY + halfRounded * m.bassSpacing) * scaleY,
       };
     }
 
@@ -267,14 +287,14 @@ const StaffWidgetInner: React.FC<StaffWidgetProps> = ({
     const effectiveClef = clef === 'bass' ? 'bass' : clef === 'treble_8vb' ? 'treble_8vb' : 'treble';
     return {
       note: linePositionToSpelledNote(halfRounded, effectiveClef, keyId),
-      snappedY: m.trebleTopY + halfRounded * m.trebleSpacing,
+      snappedY: (m.trebleTopY + halfRounded * m.trebleSpacing) * scaleY,
     };
   };
 
   return (
     <div
-      className={`mt-staff-card ${className}`.trim()}
-      style={{ height: `${svgHeight}px` }}
+      className={`mt-staff-card ${compact ? 'is-compact' : ''} ${className}`.trim()}
+      style={{ height: `${displayHeight}px` }}
       data-testid="staff-widget"
     >
       <div ref={hostRef} className="mt-staff-svg-host" />

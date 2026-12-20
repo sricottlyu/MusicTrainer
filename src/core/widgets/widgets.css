@@ -109,7 +109,7 @@
   background: #090e1a;
   border: 1px solid #283548;
   cursor: pointer;
-  touch-action: none;
+  touch-action: pan-y;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -126,6 +126,9 @@
 /* ==================== 2. 滑动钢琴窗组件 ==================== */
 .mt-instrument-shell {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   background: #0f172a;
   border: 1px solid #1e293b;
   border-radius: 14px;
@@ -171,12 +174,14 @@
 
 .mt-piano-viewport {
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
   scrollbar-color: #334155 transparent;
   padding-bottom: 6px;
-  touch-action: pan-x;
+  touch-action: pan-x pan-y;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
@@ -193,6 +198,7 @@
   border: none;
   padding: 0;
   cursor: pointer;
+  touch-action: pan-x pan-y;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -278,12 +284,14 @@
 /* ==================== 3. 滑动吉他指板组件 ==================== */
 .mt-fretboard-viewport {
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
   scrollbar-color: #475569 transparent;
   padding-bottom: 6px;
-  touch-action: pan-x;
+  touch-action: pan-x pan-y;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
@@ -380,6 +388,7 @@
   border-right: 2px solid #94a3b8;
   padding: 0;
   cursor: pointer;
+  touch-action: pan-x pan-y;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -657,19 +666,44 @@
 }
 
 /* ==================== 5. 触屏与移动端/横屏响应式优化 ==================== */
+.mt-instrument-shell.is-touch {
+  padding: 8px 10px 10px;
+}
+
+.mt-instrument-shell.is-touch .mt-instrument-nav {
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.mt-instrument-shell.is-touch .mt-minimap-row {
+  margin-bottom: 6px;
+}
+
 .mt-instrument-shell.is-touch .mt-minimap-track {
   height: 22px;
   border-radius: 11px;
 }
 
 .mt-instrument-shell.is-touch .mt-mini-jump-btn {
-  padding: 5px 11px;
+  padding: 4px 10px;
   font-size: 12px;
+}
+
+.mt-instrument-shell.is-touch .mt-piano-stage {
+  height: 160px;
+}
+
+.mt-instrument-shell.is-touch .mt-piano-white {
+  height: 156px;
+}
+
+.mt-instrument-shell.is-touch .mt-piano-black {
+  height: 96px;
 }
 
 .mt-instrument-shell.is-touch .mt-fret-string-row,
 .mt-instrument-shell.is-touch .mt-fret-cell {
-  height: 40px;
+  height: 36px;
 }
 
 .mt-instrument-shell.is-touch .mt-fret-cell {

@@ -1,9 +1,12 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createSpelledNote } from '../../music-theory';
 import {
   CompactSelect,
   GuitarFretboardWindow,
+  InstrumentScrollMinimap,
   OptionGrid,
   PianoRollWindow,
   StaffWidget,
@@ -228,12 +231,66 @@ describe('core/widgets 四大布局解耦音乐视觉组件', () => {
     // 3. 模拟长按过程中触发 pointerCancel：立即释放不卡键
     fireEvent.pointerDown(c4, { pointerType: 'touch', pointerId: 3, clientX: 100, clientY: 50 });
     act(() => {
-      vi.advanceTimersByTime(100);
+      vi.advanceTimersByTime(130);
     });
     expect(onDown).toHaveBeenCalledTimes(2);
     fireEvent.pointerCancel(c4, { pointerType: 'touch', pointerId: 3 });
     expect(onUp).toHaveBeenCalledTimes(2);
 
     vi.useRealTimers();
+  });
+
+  it('InstrumentScrollMinimap 触屏方向锁：纵滑交还页面滚动，横拖与轻点正常跳转', () => {
+    const onSeek = vi.fn();
+    render(
+      <InstrumentScrollMinimap
+        metrics={{ scrollRatio: 0.2, viewportRatio: 0.3, canScroll: true }}
+        startLabel="A0"
+        endLabel="C8"
+        onSeekRatio={onSeek}
+      />
+    );
+
+    const slider = screen.getByRole('slider');
+    Object.defineProperty(slider, 'getBoundingClientRect', {
+      value: () => ({ left: 0, width: 200, top: 0, height: 20, right: 200, bottom: 20 }),
+    });
+
+    // 1. 纵向滑动（dy=30, dx=2）必须放弃接管，不触发跳转
+    fireEvent.pointerDown(slider, { pointerType: 'touch', pointerId: 10, clientX: 80, clientY: 10 });
+    fireEvent.pointerMove(slider, { pointerType: 'touch', pointerId: 10, clientX: 82, clientY: 40 });
+    fireEvent.pointerUp(slider, { pointerType: 'touch', pointerId: 10, clientX: 82, clientY: 40 });
+    expect(onSeek).not.toHaveBeenCalled();
+
+    // 2. 横向拖动（dx=40, dy=2）必须接管滑轨并触发跳转
+    fireEvent.pointerDown(slider, { pointerType: 'touch', pointerId: 11, clientX: 80, clientY: 10 });
+    fireEvent.pointerMove(slider, { pointerType: 'touch', pointerId: 11, clientX: 120, clientY: 12 });
+    fireEvent.pointerUp(slider, { pointerType: 'touch', pointerId: 11, clientX: 120, clientY: 12 });
+    expect(onSeek).toHaveBeenCalledTimes(1);
+
+    // 3. 原地轻点（未超过方向锁阈值即抬起）应触发一次跳转
+    fireEvent.pointerDown(slider, { pointerType: 'touch', pointerId: 12, clientX: 100, clientY: 10 });
+    fireEvent.pointerUp(slider, { pointerType: 'touch', pointerId: 12, clientX: 101, clientY: 10 });
+    expect(onSeek).toHaveBeenCalledTimes(2);
+  });
+
+  it('StaffWidget 支持 compact 紧凑高度与 viewBox 自适应缩放，且 widgets.css 允许纵滑防回归', () => {
+    const { container } = render(
+      <StaffWidget
+        clef="grand"
+        keyId="C_major"
+        notes={[{ note: createSpelledNote('C', 0, 4), status: 'reference' }]}
+        compact
+      />
+    );
+    const card = screen.getByTestId('staff-widget');
+    expect(card).toHaveStyle({ height: '178px' });
+    const svg = container.querySelector('svg');
+    expect(svg?.getAttribute('viewBox')).toMatch(/0 0 \d+ 245/);
+
+    const css = fs.readFileSync(path.resolve(__dirname, '..', 'widgets.css'), 'utf-8');
+    expect(css).toMatch(/\.mt-piano-viewport\s*\{[^}]*touch-action:\s*pan-x pan-y;/);
+    expect(css).toMatch(/\.mt-fretboard-viewport\s*\{[^}]*touch-action:\s*pan-x pan-y;/);
+    expect(css).toMatch(/\.mt-minimap-track\s*\{[^}]*touch-action:\s*pan-y;/);
   });
 });

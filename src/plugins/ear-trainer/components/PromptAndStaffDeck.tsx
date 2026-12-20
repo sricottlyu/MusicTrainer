@@ -19,6 +19,7 @@ export interface PromptAndStaffDeckProps {
   staffNotes: readonly StaffNoteItem[];
   showShortcuts: boolean;
   isTouchPrimary: boolean;
+  isCompactLayout: boolean;
   onReplay: () => void;
   onPlayReference: () => void;
   onNext: () => void;
@@ -41,6 +42,7 @@ export const PromptAndStaffDeck: React.FC<PromptAndStaffDeckProps> = ({
   staffNotes,
   showShortcuts,
   isTouchPrimary,
+  isCompactLayout,
   onReplay,
   onPlayReference,
   onNext,
@@ -69,11 +71,11 @@ export const PromptAndStaffDeck: React.FC<PromptAndStaffDeckProps> = ({
 
         <div className="et-play-actions">
           <button type="button" className="et-primary-btn" onClick={onReplay}>
-            ▶ 重播题目 {showShortcuts && <kbd>Space</kbd>}
+            ▶ {isCompactLayout ? '重播' : '重播题目'} {showShortcuts && <kbd>Space</kbd>}
           </button>
           {activeSettings.referenceMode !== 'none' && (
             <button type="button" className="et-secondary-btn" onClick={onPlayReference}>
-              ♫ 听参考音 {showShortcuts && <kbd>R</kbd>}
+              ♫ {isCompactLayout ? '参考音' : '听参考音'} {showShortcuts && <kbd>R</kbd>}
             </button>
           )}
           <button
@@ -165,7 +167,13 @@ export const PromptAndStaffDeck: React.FC<PromptAndStaffDeckProps> = ({
               <option value="bass">标准低音谱表</option>
             </select>
           </div>
-          <StaffWidget clef={effectiveClef} keyId={question.keyId} notes={staffNotes} renderAsChord />
+          <StaffWidget
+            clef={effectiveClef}
+            keyId={question.keyId}
+            notes={staffNotes}
+            renderAsChord
+            compact={isCompactLayout}
+          />
         </div>
       )}
     </section>

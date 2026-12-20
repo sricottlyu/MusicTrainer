@@ -169,9 +169,7 @@ export const PianoRollWindow: React.FC<PianoRollWindowProps> = ({
   return (
     <div className={`mt-instrument-shell ${isTouchPrimary ? 'is-touch' : ''} ${className}`.trim()}>
       <div className="mt-instrument-nav">
-        <span className="mt-instrument-hint">
-          {isTouchPrimary ? '拖动滑轨或滑动琴键切换八度：' : '滚轮或滑动切换八度：'}
-        </span>
+        {!isTouchPrimary && <span className="mt-instrument-hint">滚轮或滑动切换八度：</span>}
         <div className="mt-octave-jumps">
           {OCTAVE_JUMP_MIDIS.map((item) => (
             <button

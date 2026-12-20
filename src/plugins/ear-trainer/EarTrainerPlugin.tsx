@@ -71,6 +71,7 @@ export const EarTrainerPlugin: React.FC<EarTrainerPluginProps> = ({ context }) =
         staffNotes={ctrl.staffNotes}
         showShortcuts={context.platform.supportsKeyboardShortcuts}
         isTouchPrimary={context.platform.isTouchPrimary}
+        isCompactLayout={isCompactLayout}
         onReplay={() => ctrl.replayCurrentQuestion()}
         onPlayReference={() =>
           ctrl.playReferenceAudio(ctrl.question, ctrl.activeSettings.referenceMode)
