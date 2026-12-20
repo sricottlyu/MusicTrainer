@@ -15,7 +15,7 @@
     "smoke:electron": "electron dist-electron/main.cjs --smoke-test",
     "fetch:samples": "node scripts/fetch-samples.mjs",
     "generate:icons": "node scripts/generate-icons.mjs",
-    "package:win": "pnpm run build && electron-builder --win nsis zip --x64",
+    "package:win": "pnpm run build && electron-builder --win nsis 7z --x64",
     "sync:android": "pnpm run build:renderer && cap sync android",
     "package:android": "pnpm run sync:android && node scripts/build-android.mjs",
     "test": "vitest run",
@@ -47,7 +47,7 @@
           ]
         },
         {
-          "target": "zip",
+          "target": "7z",
           "arch": [
             "x64"
           ]

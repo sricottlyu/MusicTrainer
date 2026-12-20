@@ -12,7 +12,7 @@
 
 可前往 [GitHub Releases](https://github.com/sricottlyu/MusicTrainer/releases) 直接下载正式安装包：
 
-- **Windows 10 / 11（64 位）**：`MusicTrainer-Windows-x64-Setup-<version>.exe`（标准安装程序）或 `MusicTrainer-Windows-x64-Portable-<version>.zip`（解压即用绿色包）；
+- **Windows 10 / 11（64 位）**：`MusicTrainer-Windows-x64-Setup-<version>.exe`（标准安装程序）或 `MusicTrainer-Windows-x64-Portable-<version>.7z`（解压即用绿色包）；
 - **Android（Android 6.0 / API 23 及以上）**：`MusicTrainer-Android-v<version>.apk`（纯离线内置四档真实采样音色）。
 
 ## 双端差异化交互设计
@@ -34,7 +34,7 @@ pnpm test
 # 3. TypeScript 静态类型检查
 pnpm run typecheck
 
-# 4. 打包 Windows 64 位标准安装包与绿色便携 zip 包（输出至 release/）
+# 4. 打包 Windows 64 位标准安装包与绿色便携 7z 包（输出至 release/）
 pnpm run package:win
 
 # 5. 同步 Web 产物至 Android Capacitor 工程并编译 Release APK
@@ -112,7 +112,7 @@ Following a **micro-kernel core + independent practice plugins + unified platfor
 
 Download ready-to-use installers from [GitHub Releases](https://github.com/sricottlyu/MusicTrainer/releases):
 
-- **Windows 10 / 11 (x64)**: `MusicTrainer-Windows-x64-Setup-<version>.exe` (NSIS installer) or `MusicTrainer-Windows-x64-Portable-<version>.zip` (portable archive);
+- **Windows 10 / 11 (x64)**: `MusicTrainer-Windows-x64-Setup-<version>.exe` (NSIS installer) or `MusicTrainer-Windows-x64-Portable-<version>.7z` (portable archive);
 - **Android (Android 6.0 / API 23+)**: `MusicTrainer-Android-v<version>.apk` (offline-ready with all four built-in real sampled tones).
 
 ## Platform-Specific Interaction Model
@@ -134,7 +134,7 @@ pnpm test
 # 3. TypeScript static type checking
 pnpm run typecheck
 
-# 4. Package Windows x64 installer and portable zip (outputs to release/)
+# 4. Package Windows x64 installer and portable 7z archive (outputs to release/)
 pnpm run package:win
 
 # 5. Sync built web assets to Capacitor Android and compile Release APK

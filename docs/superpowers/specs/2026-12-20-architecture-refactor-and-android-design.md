@@ -44,7 +44,7 @@
 
 ### 2.3 构建与分包优化
 - Vite `manualChunks` 独立拆分 `react` 与 `vexflow`，主业务包降至 ~88 KB（gzip ~30 KB），优化 Android WebView 冷启动速度；
-- Windows 端使用 `electron-builder` 输出 64 位 NSIS 标准安装包与便携 `.zip` 压缩包，均嵌入多尺寸品牌图标 `resources/icon.ico`。
+- Windows 端使用 `electron-builder` 输出 64 位 NSIS 标准安装包与高压缩便携 `.7z` 压缩包，均嵌入多尺寸品牌图标 `resources/icon.ico`。
 
 ---
 
@@ -92,4 +92,4 @@ Selected **Electron (Windows) + Capacitor 7 (Android)** to share >95% of applica
 
 ### 2.3 Bundling & Packaging Optimization
 - Vite `manualChunks` splits `react` and `vexflow`, trimming the main app chunk to ~88 KB (~30 KB gzipped) for faster WebView startup;
-- Windows packaging uses `electron-builder` to output both an NSIS x64 installer and a portable x64 `.zip` archive with multi-size icon `resources/icon.ico`.
+- Windows packaging uses `electron-builder` to output both an NSIS x64 installer and a high-compression portable x64 `.7z` archive with multi-size icon `resources/icon.ico`.
