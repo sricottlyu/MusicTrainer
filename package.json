@@ -1,8 +1,8 @@
 {
   "name": "music-trainer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "基于插件化底座架构的音乐与乐理综合训练桌面软件",
+  "description": "基于插件化微内核底座架构的跨平台音乐与乐理综合训练软件（Windows / Android）",
   "type": "module",
   "main": "dist-electron/main.cjs",
   "scripts": {
@@ -14,8 +14,55 @@
     "start": "pnpm run build && electron dist-electron/main.cjs",
     "smoke:electron": "electron dist-electron/main.cjs --smoke-test",
     "fetch:samples": "node scripts/fetch-samples.mjs",
+    "generate:icons": "node scripts/generate-icons.mjs",
+    "package:win": "pnpm run build && electron-builder --win nsis zip --x64",
+    "sync:android": "pnpm run build:renderer && cap sync android",
+    "package:android": "pnpm run sync:android && node scripts/build-android.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
+  },
+  "build": {
+    "appId": "io.github.sricottlyu.musictrainer",
+    "productName": "MusicTrainer",
+    "copyright": "Copyright © 2026 sricottlyu",
+    "directories": {
+      "output": "release",
+      "buildResources": "resources"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "resources/icon.ico",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "resources/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "MusicTrainer-Windows-x64-Portable-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MusicTrainer",
+      "artifactName": "MusicTrainer-Windows-x64-Setup-${version}.${ext}"
+    }
   },
   "dependencies": {
     "@capacitor/app": "^7.1.2",
@@ -37,6 +84,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^33.2.1",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.24.0",
     "jsdom": "^25.0.1",
     "typescript": "^5.6.3",

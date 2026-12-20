@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, session } from 'electron';
+import { existsSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
@@ -121,6 +122,8 @@ async function createMainWindow(): Promise<BrowserWindow> {
   const isSmokeTest = process.argv.includes('--smoke-test');
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
 
+  const iconPath = path.join(__dirname, '..', 'resources', 'icon.ico');
+
   const win = new BrowserWindow({
     width: 1280,
     height: 840,
@@ -130,6 +133,7 @@ async function createMainWindow(): Promise<BrowserWindow> {
     title: 'MusicTrainer',
     backgroundColor: '#0f172a',
     autoHideMenuBar: true,
+    icon: existsSync(iconPath) ? iconPath : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
