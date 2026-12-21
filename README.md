@@ -93,9 +93,9 @@ Windows 桌面端启动时会自动扫描 `%APPDATA%\MusicTrainer\soundpacks\`�
 2. 按需复用 `src/core/practice-session` 中的 `useStreamingSettings` / `useInstrumentVoiceBridge`，组合 `src/core/widgets` 视觉积木，并通过宿主注入的 `context` 使用 `audio`、`input`、`stats`、`storage`、`platform`、`triggerHaptic` 与 `registerBackHandler`；
 3. 在 `src/App.tsx` 的默认插件列表中加入该插件对象，宿主顶栏即自动接入入口与统计简报。
 
-## 开源许可与音频署名
+## 许可协议与音频署名
 
-- 项目源码许可详见 `LICENSE`；
+- 项目源码采用 **MIT + NO CLAUDE License (MITNC-1.0)** 协议（见 `LICENSE`）；
 - 内置真实三角钢琴采样、电吉他采样与音箱脉冲响应（Cab IR）的原始作者与开放许可署名详见 `NOTICE.md`。
 
 ---
@@ -195,5 +195,5 @@ Practice plugins are completely isolated from each other:
 
 ## License & Audio Attributions
 
-- Source code license: see `LICENSE`;
+- Source code license: **MIT + NO CLAUDE License (MITNC-1.0)** (see `LICENSE`);
 - Built-in real piano samples, electric guitar samples, and cabinet impulse responses (Cab IR): see `NOTICE.md`.
