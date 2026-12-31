@@ -297,4 +297,47 @@ describe('宿主外壳与 ear-trainer 综合练耳插件集成测试', () => {
     expect(screen.getByTestId('mobile-params-drawer')).toBeInTheDocument();
     expect(screen.getByTestId('ref-select')).toBeInTheDocument();
   });
+
+  it('和弦模式下用跨八度转位音集在钢琴窗作答判对后，反馈态零标红琴键', async () => {
+    const h = createTestHarness();
+    await act(async () => {
+      render(
+        <App
+          services={{
+            audio: h.audio,
+            metronome: h.metronome,
+            input: h.input,
+            storage: h.storage,
+            stats: h.stats,
+          }}
+        />
+      );
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('mode-pill-chord'));
+      fireEvent.click(screen.getByTestId('next-question-btn'));
+      fireEvent.click(screen.getByTestId('view-pill-piano'));
+      fireEvent.click(screen.getByTestId('auto-next-chip'));
+    });
+
+    const stageEl = screen.getByTestId('ear-trainer-stage');
+    const targetMidis = (stageEl.getAttribute('data-target-midis') ?? '')
+      .split(',')
+      .map(Number)
+      .filter((n) => !Number.isNaN(n));
+    expect(targetMidis.length).toBeGreaterThanOrEqual(2);
+
+    // 将非根音全体移高八度（确保仍在钢琴 88 键范围内）作为合法转位/跨八度作答
+    const octaveShifted = targetMidis.map((midi, idx) =>
+      idx === 0 ? midi : midi + 12 <= 108 ? midi + 12 : midi - 12
+    );
+
+    await act(async () => {
+      h.emitMidiBurst(octaveShifted);
+    });
+
+    expect(screen.getByTestId('feedback-banner')).toHaveTextContent('回答正确');
+    expect(document.querySelectorAll('.mt-piano-key.status-wrong').length).toBe(0);
+  });
 });

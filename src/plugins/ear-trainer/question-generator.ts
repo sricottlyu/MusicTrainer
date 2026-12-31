@@ -176,7 +176,7 @@ export function generateEarQuestion(
       id,
       label: cs.nameZh,
       subLabel: `${formatPitchClass(rootNote, true)}${cs.symbol}`,
-      previewNotes: buildChord(rootNote, id, 0),
+      previewNotes: buildChord(rootNote, id, inversion % cs.intervals.length),
     };
   });
 

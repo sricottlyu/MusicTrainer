@@ -1,7 +1,7 @@
 import React from 'react';
 import { formatSpelledNote, KEY_SIGNATURE_SPECS } from '../../../core/music-theory';
 import { StaffWidget, type StaffClefMode, type StaffNoteItem } from '../../../core/widgets';
-import type { EarFeedbackState } from '../grading';
+import { isUnisonPossible, type EarFeedbackState } from '../grading';
 import type {
   GeneratedEarQuestion,
   ImmediateViewSettings,
@@ -96,7 +96,9 @@ export const PromptAndStaffDeck: React.FC<PromptAndStaffDeckProps> = ({
                 ? `（蓝色基准根音 ${formatSpelledNote(question.rootNote, true)} 已标出，还需选 ${
                     requiredRemainingCount - selectedMidis.length
                   } 个音）`
-                : `（已选 ${selectedMidis.length} / ${requiredRemainingCount} 个音）`}
+                : isUnisonPossible(question) && selectedMidis.length === 1
+                  ? '（已选 1 / 2 个音，再按同音可提交纯一度）'
+                  : `（已选 ${selectedMidis.length} / ${requiredRemainingCount} 个音）`}
             </span>
             {selectedMidis.length > 0 && (
               <button type="button" className="et-clear-link" onClick={onClearSelected}>

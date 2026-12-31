@@ -4,8 +4,19 @@ import {
   createMemoryStorageAdapter,
   createStatsService,
   selectAdaptiveItem,
+  type IStorageAdapter,
   type KnowledgeItemStat,
 } from '../index';
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
 
 describe('core/stats-adaptive 弱项自适应与本地统计服务', () => {
   it('MemoryStorageAdapter 按命名空间隔离读写 JSON 数据', async () => {
@@ -105,5 +116,173 @@ describe('core/stats-adaptive 弱项自适应与本地统计服务', () => {
     const itemMap = stats2.getItemStatsMap('ear-trainer');
     expect(itemMap['interval:m6'].consecutiveWrong).toBe(1);
     expect(itemMap['interval:M3'].correctCount).toBe(1);
+  });
+
+  it('启动后历史战绩尚未读取完成时作答，会等待 hydrate 完成再合并落盘，不覆盖旧战绩', async () => {
+    const readDeferred = createDeferred<unknown>();
+    const writtenSnapshots: Array<{ items: Record<string, KnowledgeItemStat>; bestStreak: number }> = [];
+    const storage: IStorageAdapter = {
+      async readJson<T>(): Promise<T | null> {
+        return (await readDeferred.promise) as T | null;
+      },
+      async writeJson<T>(_ns: string, _key: string, value: T): Promise<void> {
+        writtenSnapshots.push(JSON.parse(JSON.stringify(value)));
+      },
+    };
+
+    const stats = createStatsService(storage);
+    const hydratePromise = stats.hydratePlugin('ear-trainer');
+    const recordPromise = stats.recordAttempt('ear-trainer', 'interval:M3', true);
+
+    // 读取完成前会话统计已即时更新，但绝不抢先写盘覆盖旧记录
+    expect(stats.getSessionSummary('ear-trainer').totalAttempts).toBe(1);
+    expect(writtenSnapshots).toHaveLength(0);
+
+    // 返回历史战绩（含同一知识点 interval:M3 与旧连对最高纪录）
+    readDeferred.resolve({
+      bestStreak: 7,
+      items: {
+        'interval:M3': {
+          itemId: 'interval:M3',
+          attempts: 4,
+          correctCount: 2,
+          recentOutcomes: [true, false, false, true],
+          consecutiveWrong: 0,
+          lastPracticedAt: 100,
+        },
+        'interval:P5': {
+          itemId: 'interval:P5',
+          attempts: 3,
+          correctCount: 3,
+          recentOutcomes: [true, true, true],
+          consecutiveWrong: 0,
+          lastPracticedAt: 200,
+        },
+      },
+    });
+
+    await Promise.all([hydratePromise, recordPromise]);
+    expect(writtenSnapshots).toHaveLength(1);
+    expect(writtenSnapshots[0].bestStreak).toBe(7);
+    expect(writtenSnapshots[0].items['interval:P5'].attempts).toBe(3);
+    expect(writtenSnapshots[0].items['interval:M3'].attempts).toBe(5);
+    expect(writtenSnapshots[0].items['interval:M3'].correctCount).toBe(3);
+    expect(stats.getSessionSummary('ear-trainer').bestStreak).toBe(7);
+  });
+
+  it('未显式调用 hydratePlugin 直接记分时仍会先读取磁盘历史并保留旧数据', async () => {
+    const storage = createMemoryStorageAdapter();
+    await storage.writeJson('stats', 'ear-trainer', {
+      bestStreak: 5,
+      items: {
+        'chord:maj': {
+          itemId: 'chord:maj',
+          attempts: 2,
+          correctCount: 1,
+          recentOutcomes: [true, false],
+          consecutiveWrong: 1,
+          lastPracticedAt: 50,
+        },
+      },
+    });
+
+    const stats = createStatsService(storage);
+    await stats.recordAttempt('ear-trainer', 'chord:min', true);
+
+    const saved = await storage.readJson<{
+      bestStreak: number;
+      items: Record<string, KnowledgeItemStat>;
+    }>('stats', 'ear-trainer');
+    expect(saved?.bestStreak).toBe(5);
+    expect(saved?.items['chord:maj'].attempts).toBe(2);
+    expect(saved?.items['chord:min'].attempts).toBe(1);
+  });
+
+  it('连续并发调用 recordAttempt 时写盘严格 FIFO 串行，不发生重叠覆盖', async () => {
+    const writeGates = [createDeferred<void>(), createDeferred<void>()];
+    let writeStartCount = 0;
+    let activeWrites = 0;
+    let maxConcurrentWrites = 0;
+    let diskState: { items: Record<string, KnowledgeItemStat>; bestStreak: number } | null = null;
+    const readDisk = () => diskState;
+
+    const storage: IStorageAdapter = {
+      async readJson<T>(): Promise<T | null> {
+        return diskState as T | null;
+      },
+      async writeJson<T>(_ns: string, _key: string, value: T): Promise<void> {
+        const idx = writeStartCount++;
+        activeWrites += 1;
+        maxConcurrentWrites = Math.max(maxConcurrentWrites, activeWrites);
+        await writeGates[idx].promise;
+        diskState = JSON.parse(JSON.stringify(value));
+        activeWrites -= 1;
+      },
+    };
+
+    const stats = createStatsService(storage);
+    const p1 = stats.recordAttempt('ear-trainer', 'interval:M3', true);
+    const p2 = stats.recordAttempt('ear-trainer', 'interval:m6', false);
+
+    // 给微任务一点时间推进队列，确保第一笔写盘开始时第二笔尚未抢跑
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(writeStartCount).toBe(1);
+
+    writeGates[0].resolve();
+    await p1;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(writeStartCount).toBe(2);
+
+    writeGates[1].resolve();
+    await p2;
+
+    const finalDisk = readDisk();
+    expect(maxConcurrentWrites).toBe(1);
+    expect(finalDisk?.items['interval:M3'].attempts).toBe(1);
+    expect(finalDisk?.items['interval:m6'].attempts).toBe(1);
+  });
+
+  it('历史读取临时失败时不覆写磁盘，存储恢复后重试可正常合并', async () => {
+    let shouldFailRead = true;
+    let writeCalls = 0;
+    const diskState: { bestStreak: number; items: Record<string, KnowledgeItemStat> } = {
+      bestStreak: 4,
+      items: {
+        'interval:P4': {
+          itemId: 'interval:P4',
+          attempts: 3,
+          correctCount: 2,
+          recentOutcomes: [true, false, true],
+          consecutiveWrong: 0,
+          lastPracticedAt: 10,
+        },
+      },
+    };
+
+    const storage: IStorageAdapter = {
+      async readJson<T>(): Promise<T | null> {
+        if (shouldFailRead) {
+          throw new Error('disk busy');
+        }
+        return JSON.parse(JSON.stringify(diskState)) as T;
+      },
+      async writeJson<T>(_ns: string, _key: string, value: T): Promise<void> {
+        writeCalls += 1;
+        Object.assign(diskState, JSON.parse(JSON.stringify(value)));
+      },
+    };
+
+    const stats = createStatsService(storage);
+    await expect(stats.recordAttempt('ear-trainer', 'interval:M3', true)).rejects.toThrow('disk busy');
+    expect(writeCalls).toBe(0);
+
+    shouldFailRead = false;
+    await stats.recordAttempt('ear-trainer', 'interval:P8', true);
+    expect(writeCalls).toBe(1);
+    expect(diskState.items['interval:P4'].attempts).toBe(3);
+    expect(diskState.items['interval:P8'].attempts).toBe(1);
   });
 });

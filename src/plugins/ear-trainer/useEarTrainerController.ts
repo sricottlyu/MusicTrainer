@@ -208,7 +208,7 @@ export function useEarTrainerController(context: PluginContext) {
       const q = questionRef.current;
       setFeedback({ isCorrect, userMidis, selectedOptionId });
       context.triggerHaptic(isCorrect ? 'success' : 'error');
-      void context.stats.recordAttempt(EAR_TRAINER_PLUGIN_ID, q.knowledgeItemId, isCorrect);
+      void context.stats.recordAttempt(EAR_TRAINER_PLUGIN_ID, q.knowledgeItemId, isCorrect).catch(() => {});
 
       if (isCorrect && settings.immediateRef.current.autoAdvanceOnCorrect) {
         autoNextTimerRef.current = setTimeout(() => {
